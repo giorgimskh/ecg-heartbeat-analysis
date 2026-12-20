@@ -2,7 +2,7 @@
 from timeit import timeit
 import numpy as np
 from scipy.interpolate import CubicSpline
-from peaks import thomas, spline, stationary
+from ecgbeats.peaks import thomas, spline, stationary
 y = np.array([0., 2., 1., 0.])
 expected = CubicSpline(range(4), y, bc_type='natural')
 for x in np.linspace(0, 3, 31):

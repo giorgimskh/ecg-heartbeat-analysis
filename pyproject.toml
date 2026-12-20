@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ecg-heartbeat-analysis"
+version = "0.1.0"
+description = "Detect ECG peaks and compare sub-sample timing methods"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24"]
+
+[project.scripts]
+ecgbeats = "ecgbeats.cli:main"
+
+[project.urls]
+Repository = "https://github.com/giorgimskh/ecg-heartbeat-analysis"
+
+[tool.setuptools]
+package-dir = {"" = "code"}
+packages = ["ecgbeats"]

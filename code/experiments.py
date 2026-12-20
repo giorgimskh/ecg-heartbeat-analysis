@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from download_data import root, records
-from detection import detect, match
-from peaks import refine, spline, stationary
+from ecgbeats.detection import detect, match
+from ecgbeats.peaks import refine, spline, stationary
 from clusters import features, kmeans
 out = root / 'results' / ('preview' if '--preview' in sys.argv else '')
 out.mkdir(exist_ok=True, parents=True)

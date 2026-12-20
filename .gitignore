@@ -9,3 +9,9 @@ __pycache__/
 /report/
 /supplementary/
 /README_mskhrikadze_giorgi.md
+
+*.egg-info/
+build/
+dist/
+/beats.csv
+/recording.csv
