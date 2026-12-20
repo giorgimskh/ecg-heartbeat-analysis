@@ -3,28 +3,24 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-08766b.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-34546b.svg)](pyproject.toml)
 
-Explore how sampling rate changes the timing of a heartbeat. Play an ECG,
-select a beat interval to jump to the waveform, and compare three estimates
-of the same peak. The explorer works offline. The Python API and command
-line use NumPy and run without a web server.
+**[Launch live demo](https://giorgimskh.github.io/ecg-heartbeat-analysis/)** · [Offline ZIP](#offline-explorer) · [Python quickstart](#python-quickstart) · [Benchmark protocol](docs/benchmark.md)
+
+Explore how sampling rate changes the timing of a heartbeat. Play a synthetic
+ECG or open your own CSV. The signal stays in your browser.
+
+[![Open the live ECGbeats explorer showing a waveform and beat intervals](docs/explorer.svg)](https://giorgimskh.github.io/ecg-heartbeat-analysis/)
+
+### Try it in 30 seconds
+
+1. Press **Play** and select a dot in **Beat intervals** to jump to the corresponding peak.
+2. Switch the sample rate from 90 Hz to 60 Hz. Compare the highest sample, parabola and cubic spline in the close-up.
+3. Choose **Export beats** to download peak times and intervals, or **Save demo CSV** to get the input signal.
 
 ## Offline explorer
 
-**[Download ECGbeats.zip](https://raw.githubusercontent.com/giorgimskh/ecg-heartbeat-analysis/main/ECGbeats.zip)** · [Python quickstart](#python-quickstart) · [Benchmark protocol](docs/benchmark.md)
-
-1. Extract the ZIP and open **dashboard.html** in a browser. The synthetic recording has 24 peaks.
-2. Press **Play**. Try half speed, then click a dot in **Beat intervals** to inspect the peak at the end of that interval.
-3. Switch the sample rate to 60 Hz. Compare the highest sample, parabola and cubic spline in the close-up.
-4. Use **Save demo CSV** to get a sample file, then **Open CSV** to try it at the rate in the filename. **Export beats** saves the peak times and intervals.
-
-[![Static preview of the interactive explorer. Click to download the ZIP.](docs/explorer.svg)](https://raw.githubusercontent.com/giorgimskh/ecg-heartbeat-analysis/main/ECGbeats.zip)
-
-The picture above is a preview. GitHub displays HTML as source code. If the
-direct download is blocked, choose **Code → Download ZIP** on the [repository](https://github.com/giorgimskh/ecg-heartbeat-analysis),
-extract it and open the top-level `dashboard.html` in a browser with JavaScript
-enabled. No Python or server is required.
-
-CSV processing stays in the browser. For files over 10 MB or 250,000 samples,
+[Download ECGbeats.zip](https://raw.githubusercontent.com/giorgimskh/ecg-heartbeat-analysis/main/ECGbeats.zip),
+extract it and open `dashboard.html` in a browser with JavaScript enabled.
+No Python or server is required. For files over 10 MB or 250,000 samples,
 use the Python CLI.
 
 ## How well does it detect beats?

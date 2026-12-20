@@ -41,6 +41,6 @@
     <text x="56" y="496" font-size="16">Detected peak</text>
     <circle cx="212" cy="490" r="6" fill="#c74e20"/>
     <text x="226" y="496" font-size="16">Selected peak</text>
-    <text x="1077" y="496" font-size="16" fill="#006f65" text-anchor="end">Download offline explorer (ZIP)</text>
+    <text x="1077" y="496" font-size="16" fill="#006f65" text-anchor="end">Launch live demo</text>
   </g>
 </svg>

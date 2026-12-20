@@ -13,6 +13,12 @@ class DownloadTests(unittest.TestCase):
             for name in archive.namelist():
                 self.assertEqual(archive.read(name), (ROOT / name).read_bytes())
 
+    def test_readme_opens_live_demo_from_link_and_preview(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        live = "https://giorgimskh.github.io/ecg-heartbeat-analysis/"
+        self.assertIn(f"[Launch live demo]({live})", readme)
+        self.assertIn(f"](docs/explorer.svg)]({live})", readme)
+
     def test_readme_links_to_archive(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("https://raw.githubusercontent.com/giorgimskh/"
