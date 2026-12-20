@@ -1,0 +1,76 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{tgheros,graphicx}
+\usefonttheme{professionalfonts}
+\definecolor{ink}{HTML}{17364C}
+\definecolor{teal}{HTML}{007368}
+\definecolor{muted}{HTML}{536B78}
+\definecolor{pale}{HTML}{EFF6F5}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+\setbeamertemplate{footline}{%
+  \hspace{8mm}\color{muted}\footnotesize Giorgi Mskhrikadze\quad / \quad Numerical Programming
+  \hfill\color{teal}\bfseries\insertframenumber\enspace/\enspace\inserttotalframenumber\hspace{8mm}\vspace{3mm}}
+\setbeamertemplate{frametitle}{\vspace{3mm}\insertframetitle\par
+  \vspace{-1mm}{\color{teal}\rule{12mm}{1.3pt}}\par}
+\IfFileExists{code/run_all.py}{\def\figdir{results}}{\def\figdir{../results}}
+\newcommand{\plotfile}[2]{%
+  \IfFileExists{\figdir/#1.png}{\includegraphics[width=\linewidth,height=#2,keepaspectratio]{\figdir/#1.png}}%
+  {\fbox{\parbox[c][35mm][c]{.8\linewidth}{\centering\small\ttfamily\detokenize{#1}.png}}}}
+\newcommand{\prompt}[1]{\par\medskip{\small\itshape\color{muted}#1\par}}
+\newcommand{\pair}[2]{\begin{columns}[onlytextwidth]
+  \column{.485\textwidth}\centering\plotfile{#1}{42mm}
+  \column{.485\textwidth}\centering\plotfile{#2}{42mm}
+  \end{columns}}
+% Replace prompts with your own text. Avoid overlays to keep the PDF at eight pages.
+\begin{document}
+\begin{frame}\relax
+  {\color{teal}\small\bfseries KUTAISI INTERNATIONAL UNIVERSITY\quad / \quad PROJECT 2\par}
+  \vspace{5mm}
+  {\LARGE\bfseries Detecting and timing heartbeats from ECG\\at low sampling rates\par}
+  \vspace{2mm}
+  {\small Edge detection, spline refinement with Newton's method, and $k$-means beat clustering\par}
+  \vspace{6mm}
+  \prompt{Introduce the practical motivation and your research question.}
+  \vspace{5mm}
+  {\small\bfseries Giorgi Mskhrikadze\hfill\today}
+\end{frame}
+\begin{frame}{ECG data and sampling model}
+  \centering\plotfile{detected_100}{44mm}
+  \prompt{Describe the MIT-BIH data, record split, sampling model and reference markers.}
+\end{frame}
+\begin{frame}{Beat detection and parameter selection}
+  \pair{A2_thresholds}{A4_sampling}
+  \prompt{Explain edge linking, minimum separation and the F1 criterion.}
+\end{frame}
+\begin{frame}{Estimating a peak between samples}
+  \begin{columns}[onlytextwidth]
+  \column{.58\textwidth}\centering\plotfile{peak_90Hz}{44mm}
+  \column{.38\textwidth}
+  {\color{teal}\bfseries Numerical methods}
+  \prompt{Compare the three estimates. Explain the tridiagonal solve, Newton update and bisection fallback.}
+  \end{columns}
+\end{frame}
+\begin{frame}{Timing error and sampling rate}
+  \centering\plotfile{B1_timing_ms}{47mm}
+  \prompt{Compare the mean and upper tail. Discuss the 360 Hz reference and annotation check.}
+\end{frame}
+\begin{frame}{Beat clustering and error analysis}
+  \pair{C1_elbow}{C5_sampling}
+  \prompt{Explain the feature choices, cluster labels, sensitivity and false alarms.}
+\end{frame}
+\begin{frame}{Noise sensitivity and held-out results}
+  \centering\plotfile{D2_test}{47mm}
+  \prompt{Separate the noise experiment from the final test. Summarize the main finding and one limitation.}
+\end{frame}
+\begin{frame}{AI Usage and Transparency}
+  {\color{teal}\bfseries Assistance received}
+  \prompt{Describe the tools and tasks recorded in your usage log.}
+  \vspace{6mm}
+  {\color{teal}\bfseries Personal contribution and verification}
+  \prompt{Identify the work you did, how you checked the algorithms and any unresolved limitations.}
+\end{frame}
+\end{document}

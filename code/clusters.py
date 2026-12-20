@@ -8,10 +8,14 @@ def kmeans(x, k):
         for j in range(1, k):
             nearest = np.minimum(nearest, ((x - centers[j - 1])**2).sum(axis=1))
             centers[j] = x[rng.choice(len(x), p=nearest/nearest.sum() if nearest.sum() else None)]
+        previous = None
         for step in range(50):
             # Drop the squared length of x, common to all centers.
             distances = (centers**2).sum(axis=1) - 2*np.einsum('ij,kj->ik', x, centers)
             groups = distances.argmin(axis=1)
+            if np.array_equal(previous, groups):
+                break
+            previous = groups
             for i in np.unique(groups):
                 centers[i] = x[groups == i].mean(axis=0)
         cost = np.sum((x - centers[groups])**2)

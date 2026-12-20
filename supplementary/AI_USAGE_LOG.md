@@ -51,3 +51,20 @@ one numerical verification file. It specialized the solver to uniformly
 spaced knots, simplified the plots, changed k-means to 50 fixed iterations,
 and replaced the larger test suite with focused checks. It tested the
 compact preview on record 100. Earlier logs describe the original version.
+
+## Phases 6–8
+
+The assistant implemented the seeded 90 Hz noise sweep, frozen-parameter
+test evaluation, runtime log and full runner. It added a convergence stop
+to k-means and corrected a division by zero exposed by the full dataset
+in the parabolic peak calculation. It ran the study on all 44 cached
+eligible records with runtime warnings treated as errors, checked the
+split, compared the zero-noise scores with the tuning results and verified
+the exported metrics. The final code has 330 implementation lines and
+18 verification lines, including comments and blank lines.
+
+The assistant updated the READMEs and drafted and compiled the seven-page
+LaTeX report skeleton and eight-slide Beamer skeleton. The prompts are
+for the student to replace. The student is responsible for the written
+analysis, citations, personal verification and declaration. The archive
+contains the generated results and excludes the ECG downloads.

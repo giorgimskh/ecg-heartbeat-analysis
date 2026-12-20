@@ -1,0 +1,92 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{tgpagella,tgheros,graphicx,xcolor,fancyhdr}
+\usepackage[margin=23mm,headheight=16pt,headsep=8mm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\definecolor{ink}{HTML}{17364C}
+\definecolor{teal}{HTML}{007368}
+\definecolor{note}{HTML}{526675}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\color{teal}\textbf{KIU}\quad Numerical Programming}
+\fancyhead[R]{\sffamily\small\color{ink}Project 2\quad / \quad ECG analysis}
+\fancyfoot[L]{\sffamily\small\color{note}Giorgi Mskhrikadze}
+\fancyfoot[R]{\sffamily\small\color{teal}\thepage}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\renewcommand{\familydefault}{\rmdefault}
+\IfFileExists{code/run_all.py}{\def\figdir{results}}{\def\figdir{../results}}
+% Replace the prompts with your own writing. Keep the finished report within eight pages.
+\newcommand{\topic}[1]{\par{\color{ink}\sffamily\bfseries\Large #1}\par}
+\newcommand{\prompt}[1]{{\small\itshape\color{note}#1\par}\vspace{5mm}}
+\newcommand{\panel}[2]{%
+  \begin{minipage}[t]{#1\linewidth}\centering
+  \IfFileExists{\figdir/#2.png}{\includegraphics[width=\linewidth,height=59mm,keepaspectratio]{\figdir/#2.png}}%
+  {\fbox{\parbox[c][32mm][c]{.9\linewidth}{\centering\small\ttfamily\detokenize{#2}.png}}}%
+  \end{minipage}}
+\newcommand{\wide}[1]{\par\noindent\makebox[\linewidth]{\panel{.98}{#1}}\par}
+\newcommand{\pair}[2]{\par\panel{.49}{#1}\hfill\panel{.49}{#2}\par}
+\newcommand{\nexttopic}[1]{\clearpage\topic{#1}}
+\begin{document}
+{\sffamily\small\bfseries\color{teal}KUTAISI INTERNATIONAL UNIVERSITY\par}
+{\huge\bfseries\color{ink}Detecting and timing heartbeats from ECG at low sampling rates\par}
+{\large Edge detection, spline refinement with Newton's method, and $k$-means beat clustering\par}
+{\sffamily Giorgi Mskhrikadze \hfill \today\par}
+\vspace{4mm}
+\topic{Problem and motivation}
+\prompt{State the research question and explain the sampling trade-off for a wearable recorder.}
+\wide{detected_100}
+\prompt{Identify the two sets of markers. Explain the difference between detecting a beat and locating its peak precisely.}
+\topic{Data and study design}
+\prompt{Describe the ECG channel, paced-record exclusions, label groups and the separation of tuning and test records.}
+\href{https://physionet.org/content/mitdb/1.0.0/}{\textcolor{teal}{MIT-BIH Arrhythmia Database, version 1.0.0}}
+% Add your formal data citation and any other sources used.
+
+\nexttopic{Model and numerical methods}
+\prompt{Define the sample grid, units and decimation factors. State the limitation of omitting anti-alias filtering.}
+\topic{From an edge to a candidate beat}
+\prompt{Explain smoothing, differentiation, non-maximum suppression, hysteresis and the minimum separation.}
+\pair{peak_90Hz}{B4_solver_seconds}
+\topic{Locating a maximum between samples}
+\prompt{Derive the parabola vertex and the natural spline system. Explain why the Thomas algorithm applies and when bisection replaces Newton.}
+\topic{Grouping waveforms}
+\prompt{Define the feature vector, distance, objective and rule for interpreting the largest cluster. Justify these choices.}
+
+\nexttopic{Detection and parameter sensitivity}
+\prompt{Describe how you match detections and pool counts. Define precision, sensitivity and F1.}
+\pair{A1_width}{A2_thresholds}
+\pair{A3_gap}{A4_sampling}
+\prompt{Interpret the width, thresholds and gap sweeps. Discuss ties, sequential tuning and sensitivity to the recording rate.}
+
+\nexttopic{Timing errors and numerical checks}
+\wide{B1_timing_ms}
+\prompt{Compare mean and 95th-percentile absolute errors. Check whether the raw annotations change the ranking. Discuss possible bias in the spline reference.}
+\pair{B2_window}{B3_slope_residual}
+\wide{B5_RR_ms}
+\prompt{Explain the window size, solver failures, numerical differences and runtime. Relate RR errors to instantaneous heart-rate errors.}
+
+\nexttopic{Beat clustering}
+\pair{C1_elbow}{C2_features}
+\pair{C3_amplitude}{C4_pooling}
+\wide{C5_sampling}
+\prompt{Explain the choice of cluster count and features. Compare pooling, rates, ventricular sensitivity and false alarms. Interpret the confusion counts and class imbalance.}
+
+\nexttopic{Robustness and held-out evaluation}
+\wide{D1_noise_90Hz}
+\prompt{Specify the noise distribution and seed. Explain what changes as the noise increases and which reference stays fixed.}
+\wide{D2_test}
+\prompt{Report final test results with fixed parameters. Distinguish detection errors from conditional timing and classification errors.}
+\topic{Limitations and conclusions}
+\prompt{Answer the original question, discuss limitations and identify one useful follow-up.}
+
+\nexttopic{AI Usage and Transparency}
+\prompt{Using your project log, describe the assistance received, your own contributions and the checks you performed.}
+\topic{References}
+\prompt{List the dataset, course materials, software and outside sources you actually used.}
+\vfill
+% Review the declaration and use the actual submission date before signing.
+\topic{Declaration}
+I declare that I have read and understand all the material I have submitted, including any supplementary documents.
+
+\textbf{Giorgi Mskhrikadze}\hfill\today
+\end{document}

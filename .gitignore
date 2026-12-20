@@ -4,3 +4,14 @@ data/*
 __pycache__/
 .pytest_cache/
 *.py[cod]
+results/preview/
+*.aux
+*.fls
+*.fdb_latexmk
+*.nav
+*.snm
+*.toc
+*.out
+*.vrb
+report/*.log
+presentation/*.log
