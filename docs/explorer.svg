@@ -28,6 +28,6 @@
     <text x="56" y="319" font-size="16">Detected peak</text>
     <circle cx="212" cy="313" r="6" fill="#c74e20"/>
     <text x="226" y="319" font-size="16">Selected peak</text>
-    <text x="1077" y="319" font-size="16" fill="#006f65" text-anchor="end">Compare peak timing  →</text>
+    <text x="1077" y="319" font-size="16" fill="#006f65" text-anchor="end">Download ZIP</text>
   </g>
 </svg>

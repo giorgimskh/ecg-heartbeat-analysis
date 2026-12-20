@@ -2,24 +2,38 @@
 import csv
 import tempfile
 from pathlib import Path
+from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
 
-dashboard = Path(__file__).resolve().parents[1] / "dashboard.html"
+root = Path(__file__).resolve().parents[1]
 
 
 def run():
     with sync_playwright() as engine, tempfile.TemporaryDirectory() as temp:
+        with ZipFile(root / "ECGbeats.zip") as archive:
+            dashboard = Path(archive.extract("dashboard.html", temp))
         browser = engine.chromium.launch()
+        preview = browser.new_page(java_script_enabled=False, offline=True)
+        preview.goto(dashboard.as_uri())
+        expect(preview.locator("#startup")).to_be_visible()
+        expect(preview.locator("#app")).to_be_hidden()
+        preview.close()
+
         page = browser.new_page(offline=True)
         errors = []
         page.on("pageerror", lambda err: errors.append(str(err)))
         page.goto(dashboard.as_uri())
+        expect(page.locator("#startup")).to_be_hidden()
         expect(page.locator("#count")).to_have_text("24")
+        page.locator("#trace circle").nth(1).click()
+        expect(page.locator("#selection")).to_have_text("Peak 2 of 24")
+        page.locator("#next").click()
         page.locator("#zoom").select_option("2")
         page.locator("#next").click()
         expect(page.locator("#selection")).to_have_text("Peak 4 of 24")
         page.locator("#rate").select_option("60")
+        expect(page.locator("#selection")).to_have_text("Peak 4 of 24")
         page.locator("input[value=parabola]").check()
         with page.expect_download() as download:
             page.locator("#export").click()
@@ -28,7 +42,7 @@ def run():
         with path.open(newline="", encoding="utf-8") as stream:
             rows = list(csv.DictReader(stream))
         assert len(rows) == 24 and rows[0]["rr_ms"] == ""
-        assert rows[2]["time_s"] + " s" == page.locator("#parabola").inner_text()
+        assert rows[3]["time_s"] + " s" == page.locator("#parabola").inner_text()
 
         page.locator("#open").click()
         page.locator("#file").set_input_files({
@@ -44,6 +58,8 @@ def run():
         expect(page.locator("#count")).to_have_text("24")
         page.set_viewport_size({"width": 375, "height": 812})
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        page.locator("#prev").click()
+        expect(page.locator("#selection")).to_have_text("Peak 2 of 24")
         assert not errors, errors
         browser.close()
 

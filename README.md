@@ -7,15 +7,20 @@ Find heartbeat peaks in a single ECG channel, estimate when each peak occurred
 between samples, and export the intervals between beats. Use the browser demo,
 a NumPy-based Python package, or the command line.
 
-[![Synthetic ECG with one of the detected peaks highlighted](docs/explorer.svg)](https://github.com/giorgimskh/ecg-heartbeat-analysis/raw/refs/heads/main/dashboard.html)
+## Offline explorer
 
-**[Download the offline explorer](https://github.com/giorgimskh/ecg-heartbeat-analysis/raw/refs/heads/main/dashboard.html)** ·
-[Python quickstart](#python-quickstart) · [Benchmark protocol](docs/benchmark.md)
+**[Download ECGbeats.zip](https://raw.githubusercontent.com/giorgimskh/ecg-heartbeat-analysis/main/ECGbeats.zip)** · [Python quickstart](#python-quickstart) · [Benchmark protocol](docs/benchmark.md)
 
-Save [dashboard.html](dashboard.html) and open it in a browser. No server
-or installation is required. Start with the synthetic signal, change the
-sample rate to 60 Hz, then click a peak. Switch between the highest sample,
-a parabola and a cubic spline to see how the estimated time moves.
+1. Extract the ZIP, then open **dashboard.html** in Chrome, Edge, Firefox or Safari.
+2. Check for **24 detected peaks** on the synthetic recording. Select a peak on the waveform or click **Next**.
+3. Switch between **Highest sample**, **Parabola** and **Cubic spline**. Change the sample rate to 60 Hz to see how the estimate shifts.
+
+[![Static preview of the interactive explorer. Click to download the ZIP.](docs/explorer.svg)](https://raw.githubusercontent.com/giorgimskh/ecg-heartbeat-analysis/main/ECGbeats.zip)
+
+The picture above is a preview. GitHub displays HTML as source code. If the
+direct download is blocked, choose **Code → Download ZIP** on the [repository](https://github.com/giorgimskh/ecg-heartbeat-analysis),
+extract it and open the top-level `dashboard.html` in a browser with JavaScript
+enabled. No Python or server is required.
 
 **Open CSV** reads a local file in the browser. **Export beats** saves the
 selected method's times and RR intervals for the entire recording. For files
@@ -123,6 +128,9 @@ stay in the ignored `data/` and `results/` folders.
 python -m pip install -e .
 python -m unittest discover -s tests -v
 ```
+
+After editing `dashboard.html`, run `python tools/package_explorer.py` to refresh
+the ZIP. Tests check that the download matches the source.
 
 Install Node.js 22 to include the offline checks comparing the browser
 implementation with Python. [CI](.github/workflows/tests.yml) also runs

@@ -8,7 +8,11 @@
 <style>
 * {box-sizing:border-box}
 :root {color-scheme:light; --ink:#112e34; --teal:#006f65; --muted:#526c71; --rule:#d7e1df; --soft:#ebf4f2}
-body {margin:0; background:#f3f6f5; color:var(--ink); font:15px/1.5 system-ui,sans-serif; font-variant-numeric:tabular-nums}
+body {margin:0; background:#f3f6f5; color:var(--ink); font:1rem/1.5 system-ui,sans-serif; font-variant-numeric:tabular-nums}
+#startup {max-width:40rem; margin:8vh auto; padding:24px}
+#startup p {margin:12px 0; font-size:1rem}
+#startup a {color:var(--teal)}
+body:not(.ready) #app,body.ready #startup {display:none}
 main,nav,footer {width:min(1120px,94%); margin:auto}
 header {background:#fff; border-bottom:1px solid var(--rule)}
 nav,.row,.tools,.pager,.brand {display:flex; align-items:center; gap:10px}
@@ -18,6 +22,9 @@ nav {min-height:70px; padding:12px 0}
 .brand span {font-size:14px; font-weight:500; letter-spacing:0; color:var(--muted); padding-left:14px; border-left:1px solid var(--rule); margin-left:5px}
 button,select,input {font:inherit; font-size:14px; color:inherit; accent-color:var(--teal); max-width:100%}
 select,button,input[type=number] {border:1px solid #c4d0ce; border-radius:8px; padding:8px 12px; background:#fff; min-height:39px}
+label {position:relative}
+select {appearance:none; padding-right:32px!important}
+label:has(>select)::after {content:""; position:absolute; right:14px; bottom:17px; width:6px; height:6px; border:solid var(--teal); border-width:0 2px 2px 0; transform:rotate(45deg); pointer-events:none}
 button,select,input[type=range] {cursor:pointer}
 button {font-weight:600}
 button:hover,select:hover {background:var(--soft); border-color:var(--teal)}
@@ -43,7 +50,7 @@ dd span {font-size:15px; margin-left:2px; color:var(--muted); font-weight:500}
 .slider {display:flex; align-items:center; gap:15px; color:var(--muted); font-size:13px}
 .slider input {flex:1; min-width:0}
 .lower {display:grid; grid-template-columns:1.08fr 1fr; gap:16px; margin-top:16px}
-.pager button {font-size:19px; padding:3px 12px}
+.pager button {font-size:14px; padding:6px 12px}
 #closeup {display:block; width:100%; height:157px; margin-top:7px}
 .choices {margin:12px 0; display:grid; gap:6px}
 .choices label {display:grid; grid-template-columns:20px 1fr auto; align-items:center; gap:9px; padding:9px 12px; border-radius:9px; border:1px solid var(--rule); cursor:pointer}
@@ -74,6 +81,13 @@ form label.inline {display:flex; gap:8px; font-weight:400}
 </style>
 </head>
 <body>
+<section id="startup" role="status">
+  <h1>Open ECGbeats in a browser</h1>
+  <p>If this message stays on screen, the explorer hasn't started. File previews often block JavaScript.</p>
+  <p>Extract the ZIP, then open <strong>dashboard.html</strong> in Chrome, Firefox, Edge or Safari with JavaScript enabled.</p>
+  <a href="https://github.com/giorgimskh/ecg-heartbeat-analysis#offline-explorer">Download instructions</a>
+</section>
+<div id="app">
 <header><nav aria-label="Recording">
   <div class="brand">
     <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
@@ -93,7 +107,7 @@ form label.inline {display:flex; gap:8px; font-weight:400}
       <label id="rateLabel">Sample rate
         <select id="rate"><option value="60">60 Hz</option><option value="72">72 Hz</option><option value="90" selected>90 Hz</option><option value="120">120 Hz</option><option value="180">180 Hz</option><option value="360">360 Hz</option></select>
       </label>
-      <button id="export" class="primary">↓ Export beats</button>
+      <button id="export" class="primary">Export beats</button>
     </div>
   </div>
   <section aria-label="Waveform and recording statistics">
@@ -114,7 +128,7 @@ form label.inline {display:flex; gap:8px; font-weight:400}
     <section>
       <div class="row">
         <h2 id="selection" aria-live="polite">Selected peak</h2>
-        <div class="pager"><button id="prev" aria-label="Previous peak">←</button><button id="next" aria-label="Next peak">→</button></div>
+        <div class="pager"><button id="prev" aria-label="Previous peak">Previous</button><button id="next" aria-label="Next peak">Next</button></div>
       </div>
       <svg xmlns="http://www.w3.org/2000/svg" id="closeup" role="img" aria-label="Samples and estimated peak time"></svg>
       <p id="offset"></p>
@@ -143,7 +157,7 @@ form label.inline {display:flex; gap:8px; font-weight:400}
     <div class="row"><button type="button" id="cancel">Cancel</button><button class="primary" id="submit" disabled>Analyze</button></div>
   </form>
 </dialog>
-<noscript>Enable JavaScript to explore the signal offline.</noscript>
+</div>
 <script id="engine">
 "use strict";
 // Mirror ecgbeats.detection and ecgbeats.peaks. Tests exercise both runtimes.
@@ -209,7 +223,7 @@ function detect(x, fs) {
 }
 
 // Natural cubic spline through the 12 samples surrounding a detected peak.
-function spline(x, peak) {
+function naturalSpline(x, peak) {
   const y = x.slice(peak - 6, peak + 6);
   const d = new Float64Array(12).fill(4), k = new Float64Array(12);
   for (let i = 1; i <= 10; i++) {
@@ -230,7 +244,7 @@ function spline(x, peak) {
 
 function refine(x, peak) {
   if (peak < 6 || peak + 6 > x.length) return peak;
-  const derivatives = spline(x, peak);
+  const derivatives = naturalSpline(x, peak);
   const left = derivatives(6)[0] >= 0 ? 6 : 5;
   for (const bisect of [false, true]) {
     let t = bisect ? left + 0.5 : 6;
@@ -296,6 +310,7 @@ function readCSV(text, column) {
 </script>
 <script>
 "use strict";
+(() => {
 const $ = id => document.getElementById(id);
 const methods = ["sample", "parabola", "spline"];
 let signal, fs, beats, selected, method = "spline", csvText = "";
@@ -340,7 +355,7 @@ function plot(svg, start, duration, detail) {
   if (detail && method !== "sample") {
     const p = Math.round(chosen.sample * fs);
     const full = p >= 6 && p + 6 <= signal.length;
-    const fit = method === "spline" && full ? spline(signal, p) : null;
+    const fit = method === "spline" && full ? naturalSpline(signal, p) : null;
     const l = signal[p - 1], c = signal[p], r = signal[p + 1];
     if (fit || (method === "parabola" && c >= l && c >= r && 2*c > l + r)) {
       const radius = fit ? 4 : 1;
@@ -409,12 +424,12 @@ function setWindow(center) {
   render();
 }
 
-function loadSignal(samples, rate, name) {
+function loadSignal(samples, rate, name, initialIndex = name ? 0 : 2) {
   const detected = analyze(samples, rate);
   signal = samples;
   fs = rate;
   beats = detected;
-  selected = name ? 0 : 2;
+  selected = Math.max(0, Math.min(initialIndex, beats.length - 1));
   $("source").textContent = name || "Synthetic ECG";
   $("rateLabel").hidden = Boolean(name);
   $("reset").hidden = !name;
@@ -423,9 +438,9 @@ function loadSignal(samples, rate, name) {
   setWindow(selected && beats[selected].sample > windowLength() ? beats[selected].sample : 0);
 }
 
-function demo() {
+function demo(index = 2) {
   const rate = +$("rate").value;
-  loadSignal(synthetic(rate), rate);
+  loadSignal(synthetic(rate), rate, "", index);
 }
 
 $("prev").onclick = () => { selected--; setWindow(beats[selected].sample); };
@@ -450,7 +465,8 @@ $("trace").onclick = event => {
 for (const input of document.querySelectorAll('input[name="method"]')) {
   input.onchange = () => { method = input.value; updateMedian(); render(); };
 }
-$("rate").onchange = $("reset").onclick = demo;
+$("rate").onchange = () => demo(selected);
+$("reset").onclick = () => demo();
 $("open").onclick = () => $("importer").showModal();
 $("cancel").onclick = () => $("importer").close();
 $("importer").onclose = () => {
@@ -492,10 +508,19 @@ $("export").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([toCSV(beats, method)], {type:"text/csv"}));
   a.download = "beats-" + method + ".csv";
+  document.body.appendChild(a);
   a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 };
-window.addEventListener("resize", render);
-demo();
+document.body.classList.add("ready");
+try {
+  demo();
+  window.addEventListener("resize", render);
+} catch (error) {
+  document.body.classList.remove("ready");
+  console.error(error);
+}
+})();
 </script>
 </body></html>
