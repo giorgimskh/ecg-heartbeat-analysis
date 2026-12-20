@@ -1,5 +1,7 @@
 # ECG heartbeat analysis
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Find heartbeat peaks in a single ECG channel and export the time between
 beats. You can run the detector on a CSV, call it from Python, or compare
 three ways of locating a peak that falls between samples.
@@ -110,3 +112,8 @@ python -m unittest discover -s tests -v
 
 Bug reports are most useful with the command, Python version, sampling rate
 and a small synthetic example. Please leave patient data out of issues.
+
+## License
+
+The code is available under the [MIT License](LICENSE). The MIT-BIH recordings
+are distributed separately under [PhysioNet’s terms](https://physionet.org/content/mitdb/1.0.0/).
