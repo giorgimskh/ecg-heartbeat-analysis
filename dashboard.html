@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>ECGbeats · Signal explorer</title>
+<style>
+* {box-sizing:border-box}
+:root {color-scheme:light; --ink:#112e34; --teal:#006f65; --muted:#526c71; --rule:#d7e1df; --soft:#ebf4f2}
+body {margin:0; background:#f3f6f5; color:var(--ink); font:15px/1.5 system-ui,sans-serif; font-variant-numeric:tabular-nums}
+main,nav,footer {width:min(1120px,94%); margin:auto}
+header {background:#fff; border-bottom:1px solid var(--rule)}
+nav,.row,.tools,.pager,.brand {display:flex; align-items:center; gap:10px}
+nav,.row {justify-content:space-between; flex-wrap:wrap}
+nav {min-height:70px; padding:12px 0}
+.brand {font-weight:750; letter-spacing:-.6px; font-size:22px}
+.brand span {font-size:14px; font-weight:500; letter-spacing:0; color:var(--muted); padding-left:14px; border-left:1px solid var(--rule); margin-left:5px}
+button,select,input {font:inherit; font-size:14px; color:inherit; accent-color:var(--teal); max-width:100%}
+select,button,input[type=number] {border:1px solid #c4d0ce; border-radius:8px; padding:8px 12px; background:#fff; min-height:39px}
+button,select,input[type=range] {cursor:pointer}
+button {font-weight:600}
+button:hover,select:hover {background:var(--soft); border-color:var(--teal)}
+button.primary {background:var(--teal); color:white; border-color:var(--teal)}
+button.primary:hover {background:#00574f}
+button:disabled {opacity:.45; cursor:default}
+:focus-visible {outline:3px solid #e79756; outline-offset:2px}
+h1,h2,p {margin:0}
+h1 {font-size:clamp(22px,3vw,31px); font-weight:650; letter-spacing:-.9px; overflow-wrap:anywhere}
+h2 {font-size:18px; font-weight:650; letter-spacing:-.35px}
+p,small,footer {color:var(--muted); font-size:14px}
+small {display:block; font-weight:500}
+.intro {margin:28px 0 18px}
+.intro div:first-child {min-width:0}
+.tools {flex-wrap:wrap; font-size:14px}
+section {background:#fff; border:1px solid var(--rule); border-radius:15px; padding:20px 24px; min-width:0}
+.stats {display:flex; gap:24px; margin:0; flex-wrap:wrap}
+.stats div {min-width:110px}
+dt {font-size:13px; font-weight:500; color:var(--muted)}
+dd {margin:0; font-size:26px; font-weight:630; letter-spacing:-.6px}
+dd span {font-size:15px; margin-left:2px; color:var(--muted); font-weight:500}
+.plot {width:100%; display:block; min-height:190px; margin:10px 0; touch-action:pan-y; cursor:crosshair}
+.slider {display:flex; align-items:center; gap:15px; color:var(--muted); font-size:13px}
+.slider input {flex:1; min-width:0}
+.lower {display:grid; grid-template-columns:1.08fr 1fr; gap:16px; margin-top:16px}
+.pager button {font-size:19px; padding:3px 12px}
+#closeup {display:block; width:100%; height:157px; margin-top:7px}
+.choices {margin:12px 0; display:grid; gap:6px}
+.choices label {display:grid; grid-template-columns:20px 1fr auto; align-items:center; gap:9px; padding:9px 12px; border-radius:9px; border:1px solid var(--rule); cursor:pointer}
+.choices label:has(:checked) {background:var(--soft); border-color:var(--teal)}
+.choices input {margin:0}
+output {font:500 14px ui-monospace,monospace}
+footer {margin:18px auto 30px; font-size:13px}
+dialog {width:min(440px,94%); border:0; border-radius:16px; padding:24px; color:var(--ink)}
+dialog::backdrop {background:#102e3577}
+form,form>label {display:grid; gap:14px}
+form>label {gap:5px; font-weight:600}
+form label.inline {display:flex; gap:8px; font-weight:400}
+[role=alert] {color:#a33421}
+[hidden] {display:none!important}
+@media(max-width:770px){
+ .lower {grid-template-columns:1fr}
+ section {padding:15px}
+ .brand span {display:none}
+ .stats {gap:16px}
+ .stats div {min-width:0}
+ dd {font-size:21px}
+ .intro {margin:16px 0}
+ .intro .tools {width:100%; justify-content:space-between}
+ .tools {gap:6px}
+ nav button, .intro select {padding:7px 9px}
+ .choices label {padding:9px}
+}
+</style>
+</head>
+<body>
+<header><nav aria-label="Recording">
+  <div class="brand">
+    <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
+      <rect width="36" height="36" rx="10" fill="#006f65"/>
+      <path d="M4 19H11L15 8L20 28L24 15L27 19H32" stroke="#fff" fill="none" stroke-width="2.3" stroke-linejoin="round"/>
+    </svg>ECGbeats <span>Signal explorer</span>
+  </div>
+  <div class="tools">
+    <button id="reset" hidden>Demo</button>
+    <button id="open">Open CSV</button>
+  </div>
+</nav></header>
+<main>
+  <div class="row intro">
+    <div><h1 id="source">Synthetic ECG</h1><p id="caption">Select a peak on the trace to compare timing methods.</p></div>
+    <div class="tools">
+      <label id="rateLabel">Sample rate
+        <select id="rate"><option value="60">60 Hz</option><option value="72">72 Hz</option><option value="90" selected>90 Hz</option><option value="120">120 Hz</option><option value="180">180 Hz</option><option value="360">360 Hz</option></select>
+      </label>
+      <button id="export" class="primary">↓ Export beats</button>
+    </div>
+  </div>
+  <section aria-label="Waveform and recording statistics">
+    <div class="row">
+      <dl class="stats">
+        <div><dt>Duration</dt><dd id="duration"></dd></div>
+        <div><dt>Detected peaks</dt><dd id="count"></dd></div>
+        <div><dt>Median RR</dt><dd id="median"></dd></div>
+      </dl>
+      <label class="tools">Window
+        <select id="zoom"><option value="2">2 s</option><option value="6" selected>6 s</option><option value="12">12 s</option><option value="20">20 s</option></select>
+      </label>
+    </div>
+    <svg xmlns="http://www.w3.org/2000/svg" id="trace" class="plot" role="img" aria-label="Signal with marked peaks over time in seconds"></svg>
+    <div class="slider"><span id="start"></span><input type="range" aria-label="Window start" id="scroll" min="0" step="0.001" value="0"><span id="end"></span></div>
+  </section>
+  <div class="lower">
+    <section>
+      <div class="row">
+        <h2 id="selection" aria-live="polite">Selected peak</h2>
+        <div class="pager"><button id="prev" aria-label="Previous peak">←</button><button id="next" aria-label="Next peak">→</button></div>
+      </div>
+      <svg xmlns="http://www.w3.org/2000/svg" id="closeup" role="img" aria-label="Samples and estimated peak time"></svg>
+      <p id="offset"></p>
+    </section>
+    <section>
+      <h2>Peak timing</h2>
+      <div class="choices">
+        <label><input name="method" type="radio" value="sample">Highest sample<output id="sample"></output></label>
+        <label><input name="method" type="radio" value="parabola">Parabola<output id="parabola"></output></label>
+        <label><input name="method" type="radio" value="spline" checked>Cubic spline<output id="spline"></output></label>
+      </div>
+      <p>The selected method sets the peak times and RR intervals in your export.</p>
+    </section>
+  </div>
+</main>
+<footer>Files stay in this browser. For signal analysis and education only. Not for diagnosis.</footer>
+<dialog id="importer" aria-labelledby="importTitle">
+  <form id="upload">
+    <h2 id="importTitle">Open a recording</h2>
+    <p>Choose a CSV with a header and equally spaced samples. Timestamps are ignored. Up to 250,000 rows and 10 MB.</p>
+    <input id="file" type="file" accept=".csv,text/csv" aria-label="CSV file" required>
+    <label>Signal column<select id="column" required></select></label>
+    <label>Sampling rate (Hz)<input id="fs" type="number" step="any" min="60" max="2000" placeholder="e.g. 360" required></label>
+    <label class="inline"><input type="checkbox" id="invert">Invert downward peaks</label>
+    <p role="alert" id="error"></p>
+    <div class="row"><button type="button" id="cancel">Cancel</button><button class="primary" id="submit" disabled>Analyze</button></div>
+  </form>
+</dialog>
+<noscript>Enable JavaScript to explore the signal offline.</noscript>
+<script id="engine">
+"use strict";
+// Mirror ecgbeats.detection and ecgbeats.peaks. Tests exercise both runtimes.
+function roundEven(x) {
+  return x % 1 === 0.5 && Math.floor(x) % 2 === 0 ? Math.floor(x) : Math.round(x);
+}
+
+function synthetic(fs) {
+  const pulse = (t, width) => Math.exp(-0.5 * (t / width) ** 2);
+  const x = Float64Array.from({length: fs * 20}, (_, i) =>
+    0.032 * Math.sin(1.6 * i / fs) + 0.005 * Math.sin(91 * i / fs));
+  for (let at = 0.472, beat = 0; at < 20; at += 0.83 + 0.048 * Math.sin(++beat * 1.3)) {
+    for (let i = Math.max(0, Math.floor((at - 0.32) * fs)); i < Math.min(x.length, (at + 0.48) * fs); i++) {
+      const t = i / fs - at;
+      x[i] += 0.11 * pulse(t + 0.18, 0.034) - 0.17 * pulse(t + 0.028, 0.01)
+        + (1.04 + 0.073 * Math.sin(beat)) * pulse(t, 0.012)
+        - 0.27 * pulse(t - 0.032, 0.014) + 0.27 * pulse(t - 0.245, 0.06);
+    }
+  }
+  return x;
+}
+
+function detect(x, fs) {
+  const sigma = 0.008 * fs, radius = Math.ceil(3 * sigma);
+  const kernel = Float64Array.from({length: radius * 2 + 1}, (_, i) =>
+    Math.exp(-0.5 * ((i - radius) / sigma) ** 2));
+  const total = kernel.reduce((a, b) => a + b, 0);
+  const smooth = new Float64Array(x.length), g = new Float64Array(x.length);
+  for (let i = 0; i < x.length; i++) {
+    for (let j = 0; j < kernel.length; j++) {
+      smooth[i] += x[Math.min(x.length - 1, Math.max(0, i + j - radius))] * (kernel[j] / total);
+    }
+  }
+  for (let i = 1; i < x.length - 1; i++) g[i] = Math.abs(smooth[i + 1] - smooth[i - 1]);
+  const sorted = g.slice().sort(), pos = (x.length - 1) * 0.99, lo = Math.floor(pos);
+  const scale = sorted[lo] + (sorted[lo + 1] - sorted[lo]) * (pos - lo) || sorted[x.length - 1] || 1;
+  const edges = [], candidates = [];
+  for (let i = 1; i < x.length - 1; i++) {
+    if (g[i] > g[i - 1] && g[i] >= g[i + 1] && g[i] / scale >= 0.1) edges.push(i);
+  }
+  const reach = roundEven(0.06 * fs), pad = roundEven(0.025 * fs);
+  for (let i = 0; i < edges.length; i++) {
+    const first = edges[i];
+    let best = first;
+    while (edges[i + 1] - edges[i] <= roundEven(0.04 * fs)) {
+      i++;
+      if (g[edges[i]] > g[best]) best = edges[i];
+    }
+    if (g[best] / scale < 0.4) continue;
+    const last = Math.min(x.length - 1, best + reach, edges[i] + pad);
+    let peak = Math.max(0, best - reach, first - pad);
+    for (let k = peak + 1; k <= last; k++) if (x[k] > x[peak]) peak = k;
+    candidates.push([g[best], peak]);
+  }
+  const peaks = [], blocked = new Uint8Array(x.length), gap = Math.ceil(fs / 4);
+  for (const [, peak] of candidates.sort(([a, i], [b, j]) => b - a || j - i)) {
+    if (!blocked[peak]) {
+      peaks.push(peak);
+      blocked.fill(1, Math.max(0, peak - gap + 1), peak + gap);
+    }
+  }
+  return peaks.sort((a, b) => a - b);
+}
+
+// Natural cubic spline through the 12 samples surrounding a detected peak.
+function spline(x, peak) {
+  const y = x.slice(peak - 6, peak + 6);
+  const d = new Float64Array(12).fill(4), k = new Float64Array(12);
+  for (let i = 1; i <= 10; i++) {
+    k[i] = 6 * (y[i + 1] - 2 * y[i] + y[i - 1]);
+    if (i > 1) {
+      d[i] -= 1 / d[i - 1];
+      k[i] -= k[i - 1] / d[i - 1];
+    }
+  }
+  for (let i = 10; i > 0; i--) k[i] = (k[i] - k[i + 1]) / d[i];
+  return function evaluate(t) {
+    const i = Math.floor(t), u = t - i;
+    const b = y[i + 1] - y[i] - (2 * k[i] + k[i + 1]) / 6;
+    const change = u * (k[i + 1] - k[i]);
+    return [b + u * (k[i] + change / 2), k[i] + change, y[i] + u * (b + u * (k[i] / 2 + change / 6))];
+  };
+}
+
+function refine(x, peak) {
+  if (peak < 6 || peak + 6 > x.length) return peak;
+  const derivatives = spline(x, peak);
+  const left = derivatives(6)[0] >= 0 ? 6 : 5;
+  for (const bisect of [false, true]) {
+    let t = bisect ? left + 0.5 : 6;
+    for (let step = 0; step < 50; step++) {
+      const [slope, bend] = derivatives(t);
+      if (Math.abs(slope) < 1e-8 && bend < 0) return peak + (t - 6);
+      if (bisect) t += Math.sign(slope) * 0.25 / 2 ** step;
+      else if (bend && t - slope / bend >= left && t - slope / bend <= left + 1) t -= slope / bend;
+      else break;
+    }
+  }
+  return peak;
+}
+
+function analyze(x, fs) {
+  if (!(fs >= 60 && fs <= 2000) || x.length < 3 || !x.every(Number.isFinite)) {
+    throw Error("Use at least three finite samples and a rate of 60–2000 Hz.");
+  }
+  return detect(x, fs).map(p => {
+    const l = x[p - 1], c = x[p], r = x[p + 1], bend = 2 * c - l - r;
+    const offset = bend > 0 && c >= l && c >= r ? (r - l) / (2 * bend) : 0;
+    return {sample: p / fs, parabola: (p + offset) / fs, spline: refine(x, p) / fs};
+  });
+}
+
+function toCSV(beats, method) {
+  const rows = beats.map((beat, i) => {
+    const rr = i ? ((beat[method] - beats[i - 1][method]) * 1000).toFixed(3) : "";
+    return [i + 1, beat[method].toFixed(6), rr].join(",");
+  });
+  return ["beat,time_s,rr_ms", ...rows, ""].join("\r\n");
+}
+
+function fields(line) {
+  const cells = [];
+  let value = "", quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"' && quoted && line[i + 1] === '"') { value += c; i++; }
+    else if (c === '"') quoted = !quoted;
+    else if (c === "," && !quoted) { cells.push(value.trim()); value = ""; }
+    else value += c;
+  }
+  if (quoted) throw Error("Use one row per sample and check the CSV quotes.");
+  return [...cells, value.trim()];
+}
+
+function readCSV(text, column) {
+  const lines = text.trim().split(/\r\n?|\n/), headers = fields(lines[0]);
+  const index = headers.indexOf(column);
+  if (index < 0 || index !== headers.lastIndexOf(column)) throw Error("Choose a unique column from the CSV header.");
+  if (lines.length > 250001) throw Error("Use the Python CLI for files over 250,000 samples.");
+  const x = new Float64Array(lines.length - 1);
+  for (let i = 1; i < lines.length; i++) {
+    const value = fields(lines[i])[index];
+    if (!value || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(+value)) {
+      throw Error("Check the signal value on line " + (i + 1) + ".");
+    }
+    x[i - 1] = +value;
+  }
+  return x;
+}
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const methods = ["sample", "parabola", "spline"];
+let signal, fs, beats, selected, method = "spline", csvText = "";
+
+function windowLength() { return Math.min(+$("zoom").value, signal.length / fs); }
+
+function plot(svg, start, duration, detail) {
+  const width = svg.clientWidth || 1000, height = detail ? 157 : 212;
+  const left = 16, span = width - 2 * left;
+  const first = Math.max(0, Math.floor(start * fs));
+  const last = Math.min(signal.length - 1, Math.ceil((start + duration) * fs));
+  let low = Infinity, high = -Infinity;
+  for (let i = first; i <= last; i++) {
+    low = Math.min(low, signal[i]);
+    high = Math.max(high, signal[i]);
+  }
+  const X = t => left + span * (t - start) / duration;
+  const Y = v => high === low ? height / 2 : 25 + (height - 67) * (high - v) / (high - low);
+  const point = i => X(i / fs).toFixed(2) + "," + Y(signal[i]).toFixed(2);
+  const ticks = width < 340 ? 2 : width < 620 ? 4 : 8;
+  let html = '<rect width="100%" height="100%" rx="8" fill="#f7faf9"/>';
+  for (let i = 1; i < 6; i++) {
+    const y = i * (height - 28) / 6;
+    html += `<path d="M0 ${y}H${width}" stroke="#dce9e6"/>`;
+  }
+  for (let i = 0; i <= ticks; i++) {
+    const time = start + duration * i / ticks, x = X(time);
+    const label = detail ? ((time - beats[selected].sample) * 1000).toFixed(1) + " ms"
+      : time.toFixed(duration < 1 ? 3 : 2) + " s";
+    const align = i === 0 ? "start" : i === ticks ? "end" : "middle";
+    html += `<path d="M${x} 0V${height - 28}" stroke="#dce9e6"/>
+      <text x="${x}" y="${height - 9}" text-anchor="${align}" fill="#526c71" font-size="11" font-family="sans-serif">${label}</text>`;
+  }
+  const chosen = beats[selected];
+  if (chosen) {
+    const x = X(chosen[method]);
+    if (x >= left && x <= width - left) {
+      html += `<path d="M${x} 6V${height - 29}" stroke="#bb512c" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    }
+  }
+  // Show the fitted curve over its actual support around the selected sample.
+  if (detail && method !== "sample") {
+    const p = Math.round(chosen.sample * fs);
+    const full = p >= 6 && p + 6 <= signal.length;
+    const fit = method === "spline" && full ? spline(signal, p) : null;
+    const l = signal[p - 1], c = signal[p], r = signal[p + 1];
+    if (fit || (method === "parabola" && c >= l && c >= r && 2*c > l + r)) {
+      const radius = fit ? 4 : 1;
+      const curve = Array.from({length: 161}, (_, i) => {
+        const t = radius * (i / 80 - 1);
+        const v = fit ? fit(6 + t)[2] : c + t * (r - l + t * (l + r - 2*c)) / 2;
+        return X((p + t) / fs).toFixed(2) + "," + Y(v).toFixed(2);
+      });
+      html += `<polyline points="${curve.join(" ")}" fill="none" stroke="#bf4d21" stroke-width="2"/>`;
+    }
+  }
+  const line = [];
+  for (let i = first; i <= last; i++) line.push(point(i));
+  html += `<polyline points="${line.join(" ")}" fill="none" stroke="#006f65" stroke-linejoin="round" stroke-width="${detail && method !== "sample" ? 0.7 : 2}"/>`;
+  if (detail) {
+    for (let i = first; i <= last; i++) {
+      html += `<circle cx="${X(i / fs)}" cy="${Y(signal[i])}" r="3.5" fill="#006f65" stroke="white"/>`;
+    }
+  } else {
+    beats.forEach((beat, i) => {
+      if (beat[method] < start || beat[method] > start + duration) return;
+      const x = X(beat[method]), y = Y(signal[Math.round(beat.sample * fs)]);
+      html += `<circle cx="${x}" cy="${y}" r="${i === selected ? 6 : 4.5}"
+        fill="${i === selected ? "#c74e20" : "#006f65"}" stroke="white" stroke-width="1.7"/>`;
+    });
+  }
+  svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+  svg.innerHTML = html; // Only numbers and fixed labels go into the plot.
+}
+
+function render() {
+  const duration = signal.length / fs, windowSize = windowLength();
+  const start = +$("scroll").value, current = beats[selected];
+  $("duration").textContent = duration.toFixed(duration < 1 ? 3 : 1) + " s";
+  $("count").textContent = beats.length;
+  $("start").textContent = start.toFixed(2) + " s";
+  $("end").textContent = (start + windowSize).toFixed(2) + " s";
+  $("scroll").disabled = windowSize >= duration;
+  $("prev").disabled = selected <= 0;
+  $("next").disabled = selected >= beats.length - 1;
+  $("export").disabled = !beats.length;
+  $("selection").textContent = current ? "Peak " + (selected + 1) + " of " + beats.length : "No peaks detected";
+  plot($("trace"), start, windowSize, false);
+  for (const m of methods) $(m).textContent = current ? current[m].toFixed(6) + " s" : "—";
+  $("closeup").toggleAttribute("hidden", !current);
+  if (current) {
+    plot($("closeup"), current.sample - 4 / fs, 8 / fs, true);
+    const delta = 1000 * (current[method] - current.sample);
+    $("offset").textContent = "Estimate relative to highest sample: " + (delta > 0 ? "+" : "") + delta.toFixed(3) + " ms";
+  } else {
+    $("offset").textContent = "Check the signal column, polarity and sample rate.";
+  }
+}
+
+function updateMedian() {
+  const rr = beats.slice(1).map((b, i) => (b[method] - beats[i][method]) * 1000).sort((a,b) => a - b);
+  const mid = Math.floor(rr.length / 2);
+  const median = rr.length % 2 ? rr[mid] : (rr[mid] + rr[mid - 1]) / 2;
+  $("median").textContent = rr.length ? median.toFixed(1) + " ms" : "—";
+}
+
+function setWindow(center) {
+  const slider = $("scroll");
+  slider.max = Math.max(0, signal.length / fs - windowLength());
+  slider.value = Math.max(0, Math.min(+slider.max, center - windowLength() / 2));
+  render();
+}
+
+function loadSignal(samples, rate, name) {
+  const detected = analyze(samples, rate);
+  signal = samples;
+  fs = rate;
+  beats = detected;
+  selected = name ? 0 : 2;
+  $("source").textContent = name || "Synthetic ECG";
+  $("rateLabel").hidden = Boolean(name);
+  $("reset").hidden = !name;
+  $("caption").textContent = (name ? fs + " Hz · " : "") + "Select a peak on the trace to compare timing methods.";
+  updateMedian();
+  setWindow(selected && beats[selected].sample > windowLength() ? beats[selected].sample : 0);
+}
+
+function demo() {
+  const rate = +$("rate").value;
+  loadSignal(synthetic(rate), rate);
+}
+
+$("prev").onclick = () => { selected--; setWindow(beats[selected].sample); };
+$("next").onclick = () => { selected++; setWindow(beats[selected].sample); };
+$("zoom").onchange = () => setWindow(beats[selected]?.sample ?? 0);
+$("scroll").oninput = () => {
+  const center = +$("scroll").value + windowLength() / 2;
+  selectNearest(center);
+};
+function selectNearest(time) {
+  let distance = Infinity;
+  beats.forEach((beat, i) => {
+    const d = Math.abs(beat[method] - time);
+    if (d < distance) { selected = i; distance = d; }
+  });
+  render();
+}
+$("trace").onclick = event => {
+  const box = $("trace").getBoundingClientRect();
+  selectNearest(+$("scroll").value + windowLength() * (event.clientX - box.left - 16) / (box.width - 32));
+};
+for (const input of document.querySelectorAll('input[name="method"]')) {
+  input.onchange = () => { method = input.value; updateMedian(); render(); };
+}
+$("rate").onchange = $("reset").onclick = demo;
+$("open").onclick = () => $("importer").showModal();
+$("cancel").onclick = () => $("importer").close();
+$("importer").onclose = () => {
+  $("upload").reset();
+  $("column").replaceChildren();
+  $("submit").disabled = true;
+  $("error").textContent = csvText = "";
+};
+$("file").onchange = async () => {
+  const file = $("file").files[0];
+  $("column").replaceChildren();
+  $("submit").disabled = true;
+  $("error").textContent = "";
+  if (!file) return;
+  try {
+    if (file.size > 10000000) throw Error("Use the Python CLI for files larger than 10 MB.");
+    const text = await file.text();
+    if (file !== $("file").files[0]) return;
+    const names = fields(text.split(/\r\n?|\n/, 1)[0]);
+    if (names.length > 256) throw Error("Choose a CSV with at most 256 columns.");
+    for (const name of names) {
+      if (name) $("column").add(new Option(name, name, false, name.toLowerCase() === "ecg"));
+    }
+    if (!$("column").length) throw Error("The CSV needs a header.");
+    csvText = text;
+    $("submit").disabled = false;
+  } catch (error) { $("error").textContent = error.message; }
+};
+$("upload").onsubmit = event => {
+  event.preventDefault();
+  try {
+    const x = readCSV(csvText, $("column").value);
+    if ($("invert").checked) for (let i = 0; i < x.length; i++) x[i] *= -1;
+    loadSignal(x, +$("fs").value, $("file").files[0].name);
+    $("importer").close();
+  } catch (error) { $("error").textContent = error.message; }
+};
+$("export").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([toCSV(beats, method)], {type:"text/csv"}));
+  a.download = "beats-" + method + ".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+};
+window.addEventListener("resize", render);
+demo();
+</script>
+</body></html>
