@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Inspect ECG peaks, compare timing methods and explore beat intervals locally in your browser.">
+<title>ECGbeats · Signal explorer</title>
+<link rel="stylesheet" href="explorer.css">
+</head>
+<body>
+<section id="startup" role="status">
+  <h1>Open ECGbeats in a browser</h1>
+  <p>If this message stays on screen, the explorer hasn't started. File previews often block JavaScript.</p>
+  <p>Extract the ZIP, then open <strong>dashboard.html</strong> in Chrome, Firefox, Edge or Safari with JavaScript enabled.</p>
+  <a href="https://github.com/giorgimskh/ecg-heartbeat-analysis#offline-explorer">Download instructions</a>
+</section>
+<div id="app">
+<header><nav aria-label="Recording">
+  <div class="brand">
+    <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
+      <rect width="36" height="36" rx="10" fill="#006f65"/>
+      <path d="M4 19H11L15 8L20 28L24 15L27 19H32" stroke="#fff" fill="none" stroke-width="2.3" stroke-linejoin="round"/>
+    </svg>ECGbeats <span>Signal explorer</span>
+  </div>
+  <div class="tools">
+    <button id="reset" hidden>Demo</button>
+    <button id="example">Save demo CSV</button>
+    <button id="open">Open CSV</button>
+  </div>
+</nav></header>
+<main>
+  <div class="row intro">
+    <div><h1 id="source">Synthetic ECG</h1><p id="caption">Select a peak on the trace to compare timing methods.</p></div>
+    <div class="tools">
+      <label id="rateLabel">Sample rate
+        <select id="rate"><option value="60">60 Hz</option><option value="72">72 Hz</option><option value="90" selected>90 Hz</option><option value="120">120 Hz</option><option value="180">180 Hz</option><option value="360">360 Hz</option></select>
+      </label>
+      <button id="export" class="primary">Export beats</button>
+    </div>
+  </div>
+  <section aria-label="Waveform and recording statistics">
+    <div class="row">
+      <dl class="stats">
+        <div><dt>Duration</dt><dd id="duration"></dd></div>
+        <div><dt>Detected peaks</dt><dd id="count"></dd></div>
+        <div><dt>Median RR</dt><dd id="median"></dd></div>
+      </dl>
+      <div class="tools transport">
+        <button id="play" aria-pressed="false">Play</button>
+        <label><select id="speed" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+        <label class="tools">Window
+        <select id="zoom"><option value="2">2 s</option><option value="6" selected>6 s</option><option value="12">12 s</option><option value="20">20 s</option></select>
+        </label>
+      </div>
+    </div>
+    <svg xmlns="http://www.w3.org/2000/svg" id="trace" class="plot" role="img" aria-label="Signal with marked peaks over time in seconds"></svg>
+    <div class="slider"><span id="start"></span><input type="range" aria-label="Window start" id="scroll" min="0" step="0.001" value="0"><span id="end"></span></div>
+  </section>
+  <section class="interval-panel" aria-label="Intervals between peaks">
+    <div class="row">
+      <div>
+        <h2>Beat intervals</h2>
+        <p id="rrSelection">Select an interval to inspect its ending peak.</p>
+      </div>
+      <dl class="stats compact">
+        <div><dt>SDRR</dt><dd id="sdrr"></dd></div>
+        <div><dt>RMSSD</dt><dd id="rmssd"></dd></div>
+      </dl>
+    </div>
+    <svg id="trend" role="img" aria-label="RR intervals in milliseconds across the recording"></svg>
+    <details><summary>About these measurements</summary>
+      <p>RR is the time between consecutive detected peaks. SDRR is the sample standard deviation of those intervals. RMSSD measures how much successive intervals differ, using the root mean square. Both use all detected beats and can be distorted by missed or extra peaks.</p>
+    </details>
+  </section>
+  <div class="lower">
+    <section>
+      <div class="row">
+        <h2 id="selection" aria-live="polite">Selected peak</h2>
+        <div class="pager"><button id="prev" aria-label="Previous peak">Previous</button><button id="next" aria-label="Next peak">Next</button></div>
+      </div>
+      <svg xmlns="http://www.w3.org/2000/svg" id="closeup" role="img" aria-label="Samples and estimated peak time"></svg>
+      <p id="offset"></p>
+    </section>
+    <section>
+      <h2>Peak timing</h2>
+      <div class="choices">
+        <label><input name="method" type="radio" value="sample">Highest sample<output id="sample"></output></label>
+        <label><input name="method" type="radio" value="parabola">Parabola<output id="parabola"></output></label>
+        <label><input name="method" type="radio" value="spline" checked>Cubic spline<output id="spline"></output></label>
+      </div>
+      <p>The selected method sets the peak times and RR intervals in your export.</p>
+    </section>
+  </div>
+</main>
+<footer>Files stay in this browser. For signal analysis and education only. Not for diagnosis.</footer>
+<dialog id="importer" aria-labelledby="importTitle">
+  <form id="upload">
+    <h2 id="importTitle">Open a recording</h2>
+    <p>Choose a CSV with a header and equally spaced samples. Timestamps are ignored. Up to 250,000 rows and 10 MB.</p>
+    <input id="file" type="file" accept=".csv,text/csv" aria-label="CSV file" required>
+    <label>Signal column<select id="column" required></select></label>
+    <label>Sampling rate (Hz)<input id="fs" type="number" step="any" min="60" max="2000" placeholder="e.g. 360" required></label>
+    <label class="inline"><input type="checkbox" id="invert">Invert downward peaks</label>
+    <p role="alert" id="error"></p>
+    <div class="row"><button type="button" id="cancel">Cancel</button><button class="primary" id="submit" disabled>Analyze</button></div>
+  </form>
+</dialog>
+</div>
+<script id="engine" src="engine.js"></script>
+<script src="explorer.js"></script>
+</body></html>

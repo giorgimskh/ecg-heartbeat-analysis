@@ -3,17 +3,19 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-08766b.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-34546b.svg)](pyproject.toml)
 
-Find heartbeat peaks in a single ECG channel, estimate when each peak occurred
-between samples, and export the intervals between beats. Use the browser demo,
-a NumPy-based Python package, or the command line.
+Explore how sampling rate changes the timing of a heartbeat. Play an ECG,
+select a beat interval to jump to the waveform, and compare three estimates
+of the same peak. The explorer works offline. The Python API and command
+line use NumPy and run without a web server.
 
 ## Offline explorer
 
 **[Download ECGbeats.zip](https://raw.githubusercontent.com/giorgimskh/ecg-heartbeat-analysis/main/ECGbeats.zip)** · [Python quickstart](#python-quickstart) · [Benchmark protocol](docs/benchmark.md)
 
-1. Extract the ZIP, then open **dashboard.html** in Chrome, Edge, Firefox or Safari.
-2. Check for **24 detected peaks** on the synthetic recording. Select a peak on the waveform or click **Next**.
-3. Switch between **Highest sample**, **Parabola** and **Cubic spline**. Change the sample rate to 60 Hz to see how the estimate shifts.
+1. Extract the ZIP and open **dashboard.html** in a browser. The synthetic recording has 24 peaks.
+2. Press **Play**. Try half speed, then click a dot in **Beat intervals** to inspect the peak at the end of that interval.
+3. Switch the sample rate to 60 Hz. Compare the highest sample, parabola and cubic spline in the close-up.
+4. Use **Save demo CSV** to get a sample file, then **Open CSV** to try it at the rate in the filename. **Export beats** saves the peak times and intervals.
 
 [![Static preview of the interactive explorer. Click to download the ZIP.](docs/explorer.svg)](https://raw.githubusercontent.com/giorgimskh/ecg-heartbeat-analysis/main/ECGbeats.zip)
 
@@ -22,9 +24,8 @@ direct download is blocked, choose **Code → Download ZIP** on the [repository]
 extract it and open the top-level `dashboard.html` in a browser with JavaScript
 enabled. No Python or server is required.
 
-**Open CSV** reads a local file in the browser. **Export beats** saves the
-selected method's times and RR intervals for the entire recording. For files
-over 10 MB or 250,000 samples, use the Python CLI.
+CSV processing stays in the browser. For files over 10 MB or 250,000 samples,
+use the Python CLI.
 
 ## How well does it detect beats?
 
@@ -83,12 +84,30 @@ peaks the median interval is `null`. The CLI refuses to overwrite files.
 
 ```python
 import numpy as np
-from ecgbeats import beat_times
+from ecgbeats import beat_times, interval_stats
 
 signal = np.genfromtxt("recording.csv", delimiter=",", names=True)["lead_II"]
 seconds = beat_times(signal, fs=360, method="spline")
-intervals_ms = np.diff(seconds) * 1000
+print(interval_stats(seconds))
 ```
+
+### Compare beat intervals
+
+Use `ecgbeats --demo --stats` or add `--stats` to a CSV command. The API and
+explorer use the same definitions, with times in seconds and statistics in
+milliseconds.
+
+| Field | Calculation | Minimum peaks |
+| --- | --- | ---: |
+| `median_rr_ms` | Median time between adjacent peaks | 2 |
+| `sdrr_ms` | Sample standard deviation of the intervals | 3 |
+| `rmssd_ms` | Root mean square of successive interval differences | 3 |
+
+Unavailable values appear as `null` in JSON. The statistics include every
+detected interval. Missed or extra peaks affect them. No normal-beat
+classification or artifact correction is applied.
+
+### How it works
 
 The detector smooths the signal, groups nearby steep edges, then selects
 local peaks at least 250 ms apart. Choose the same timing method with
@@ -129,8 +148,10 @@ python -m pip install -e .
 python -m unittest discover -s tests -v
 ```
 
-After editing `dashboard.html`, run `python tools/package_explorer.py` to refresh
-the ZIP. Tests check that the download matches the source.
+The static app lives in `docs/`. Edit `index.html`, `explorer.css`, `engine.js`
+or `explorer.js`, then run `python tools/package_explorer.py`. This builds
+the standalone HTML and ZIP. Tests check both against the same source.
+The folder can be served directly by GitHub Pages from `main` at `/docs`.
 
 Install Node.js 22 to include the offline checks comparing the browser
 implementation with Python. [CI](.github/workflows/tests.yml) also runs

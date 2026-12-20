@@ -4,8 +4,9 @@ import numpy as np
 
 from .detection import detect
 from .peaks import refine
+from .intervals import interval_stats
 
-__all__ = ["beat_times"]
+__all__ = ["beat_times", "interval_stats"]
 
 
 def beat_times(samples, fs: float, *, method="spline", invert=False) -> np.ndarray:

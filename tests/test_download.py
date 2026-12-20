@@ -18,3 +18,11 @@ class DownloadTests(unittest.TestCase):
         self.assertIn("https://raw.githubusercontent.com/giorgimskh/"
                       "ecg-heartbeat-analysis/main/ECGbeats.zip", readme)
         self.assertNotIn("/raw/refs/heads/main/dashboard.html", readme)
+
+    def test_pages_and_offline_build_are_in_sync(self):
+        from tools.package_explorer import standalone
+
+        html = standalone()
+        self.assertEqual(html, (ROOT / "dashboard.html").read_bytes())
+        self.assertNotIn(b'<script src=', html)
+        self.assertNotIn(b' rel="stylesheet"', html)

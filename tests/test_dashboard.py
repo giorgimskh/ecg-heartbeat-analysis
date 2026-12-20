@@ -76,3 +76,20 @@ class DashboardTests(unittest.TestCase):
             })));
         """, bad)
         self.assertTrue(all(errors))
+
+    def test_interval_summary_matches_python(self):
+        from ecgbeats import interval_stats
+
+        cases = [[], [0], [1, 2], [0.15, 0.95, 1.95, 2.85], [1, 2, 3, 4]]
+        output = self.run_js("console.log(JSON.stringify(input.map(intervalStats)));", cases)
+        for times, stats in zip(cases, output, strict=True):
+            expected = interval_stats(times)
+            for metric, key in (("median", "median_rr_ms"), ("sdrr", "sdrr_ms"), ("rmssd", "rmssd_ms")):
+                self.assertAlmostEqual(stats[metric], expected[key])
+
+    def test_peak_navigation(self):
+        actual = self.run_js("""
+            const indexes = input.map(t => nearestIndex([1, 2, 4, 5], t));
+            console.log(JSON.stringify(indexes));
+        """, [-1, 1.4, 2.3, 4, 4.9, 6])
+        self.assertEqual(actual, [0, 0, 1, 2, 3, 3])

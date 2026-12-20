@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 344" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 521" role="img" aria-labelledby="title desc">
   <title id="title">ECGbeats · Signal explorer</title>
   <desc id="desc">A 90 Hz synthetic signal with detected peaks. The third peak is selected in orange.</desc>
-  <rect width="1120" height="344" fill="#eef4f2" rx="16"/>
+  <rect width="1120" height="521" fill="#eef4f2" rx="16"/>
   <g font-family="DejaVu Sans,sans-serif" fill="#112e34">
     <rect x="25" y="22" width="40" height="40" rx="10" fill="#006f65"/>
     <path d="M30 43H38L42 30L47 54L52 39L55 43H60" stroke="#fff" fill="none" stroke-width="2.5" stroke-linejoin="round"/>
@@ -24,10 +24,23 @@
         fill="#006f65" stroke="white" stroke-width="1.7"/><circle cx="816.579874641615" cy="44.8447419447938" r="4.5"
         fill="#006f65" stroke="white" stroke-width="1.7"/><circle cx="968.4543720539383" cy="42.01028576873036" r="4.5"
         fill="#006f65" stroke="white" stroke-width="1.7"/></g>
-    <circle cx="42" cy="313" r="5" fill="#006f65"/>
-    <text x="56" y="319" font-size="16">Detected peak</text>
-    <circle cx="212" cy="313" r="6" fill="#c74e20"/>
-    <text x="226" y="319" font-size="16">Selected peak</text>
-    <text x="1077" y="319" font-size="16" fill="#006f65" text-anchor="end">Download ZIP</text>
+    <rect x="25" y="300" width="1070" height="162" rx="8" fill="#fff"/>
+    <text x="42" y="328" font-size="17" font-weight="bold">Beat intervals</text>
+    <text x="1077" y="328" text-anchor="end" font-size="16" fill="#395e5b">24 peaks  ·  Median RR 835.3 ms</text>
+    <g transform="translate(25 331)">
+    <rect x="56" width="298.8" y="6" height="94" rx="5" fill="#e1f1ed"/>
+    <path d="M56 16H1052 M56 90H1052" stroke="#c9ded9" stroke-dasharray="4 4"/>
+    <g fill="#526c71" font-size="12" font-family="sans-serif">
+      <text x="0" y="20">879</text><text x="0" y="94">780</text>
+      <text x="0" y="58">ms</text><text x="56" y="118">0 s</text>
+      <text x="1052" y="118" text-anchor="end">20.00 s</text>
+    </g>
+    <polyline points="123.11,18.28 165.68,34.08 205.38,77.09 244.62,84.12 286.46,45.08 330.17,16.83 372.28,40.99 411.64,82.29 451.13,80.31 493.49,37.24 537.18,17.24 578.78,48.65 617.87,86.35 657.77,74.09 700.56,30.85 744.11,19.35 785.19,56.39 824.13,88.58 864.47,67.53 907.62,25.30 950.94,22.93 991.54,63.67 1030.45,88.91" stroke="#006f65" stroke-width="1.7" fill="none" stroke-linejoin="round"/>
+    <circle cx="123.11" cy="18.28" r="3.5" fill="#006f65"/><circle cx="165.68" cy="34.08" r="3.5" fill="#006f65"/><circle cx="205.38" cy="77.09" r="3.5" fill="#006f65"/><circle cx="244.62" cy="84.12" r="3.5" fill="#006f65"/><circle cx="286.46" cy="45.08" r="3.5" fill="#006f65"/><circle cx="330.17" cy="16.83" r="3.5" fill="#006f65"/><circle cx="372.28" cy="40.99" r="3.5" fill="#006f65"/><circle cx="411.64" cy="82.29" r="3.5" fill="#006f65"/><circle cx="451.13" cy="80.31" r="3.5" fill="#006f65"/><circle cx="493.49" cy="37.24" r="3.5" fill="#006f65"/><circle cx="537.18" cy="17.24" r="3.5" fill="#006f65"/><circle cx="578.78" cy="48.65" r="3.5" fill="#006f65"/><circle cx="617.87" cy="86.35" r="3.5" fill="#006f65"/><circle cx="657.77" cy="74.09" r="3.5" fill="#006f65"/><circle cx="700.56" cy="30.85" r="3.5" fill="#006f65"/><circle cx="744.11" cy="19.35" r="3.5" fill="#006f65"/><circle cx="785.19" cy="56.39" r="3.5" fill="#006f65"/><circle cx="824.13" cy="88.58" r="3.5" fill="#006f65"/><circle cx="864.47" cy="67.53" r="3.5" fill="#006f65"/><circle cx="907.62" cy="25.30" r="3.5" fill="#006f65"/><circle cx="950.94" cy="22.93" r="3.5" fill="#006f65"/><circle cx="991.54" cy="63.67" r="3.5" fill="#006f65"/><circle cx="1030.45" cy="88.91" r="3.5" fill="#006f65"/><circle cx="165.68" cy="34.08" r="5.5" fill="#c74e20" stroke="white" stroke-width="1.5"/></g>
+    <circle cx="42" cy="490" r="5" fill="#006f65"/>
+    <text x="56" y="496" font-size="16">Detected peak</text>
+    <circle cx="212" cy="490" r="6" fill="#c74e20"/>
+    <text x="226" y="496" font-size="16">Selected peak</text>
+    <text x="1077" y="496" font-size="16" fill="#006f65" text-anchor="end">Download offline explorer (ZIP)</text>
   </g>
 </svg>

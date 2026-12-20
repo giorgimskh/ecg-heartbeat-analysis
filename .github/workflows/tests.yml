@@ -1,5 +1,8 @@
 name: Tests
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 
@@ -20,8 +23,8 @@ jobs:
           node-version: "22"
       - run: python -m pip install . coverage
       - run: python -m coverage run --source=ecgbeats -m unittest discover -s tests -v
-      - run: python -m coverage report -m
-      - run: ecgbeats --demo
+      - run: python -m coverage report -m --fail-under=80
+      - run: ecgbeats --demo --stats
 
   browser:
     runs-on: ubuntu-latest

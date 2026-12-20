@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Inspect ECG peaks, compare timing methods and explore beat intervals locally in your browser.">
 <title>ECGbeats · Signal explorer</title>
 <style>
 * {box-sizing:border-box}
@@ -78,6 +79,22 @@ form label.inline {display:flex; gap:8px; font-weight:400}
  nav button, .intro select {padding:7px 9px}
  .choices label {padding:9px}
 }
+.interval-panel {margin-top:16px}
+.compact dd {font-size:20px}
+.compact div {min-width:92px}
+#trend {width:100%; display:block; height:124px; cursor:crosshair; touch-action:pan-y}
+#play {min-width:80px; color:var(--teal); border-color:var(--teal)}
+#play[aria-pressed=true] {color:white; background:var(--teal)}
+summary {cursor:pointer; color:var(--muted); font-size:14px; width:fit-content}
+details p {margin-top:8px; max-width:80ch}
+@media(max-width:530px) {
+ nav .tools,.transport {width:100%; justify-content:space-between}
+ .stats {width:100%; justify-content:space-between}
+ .compact {justify-content:flex-start; gap:28px}
+ .pager button {padding:6px 9px}
+ .choices label {grid-template-columns:16px 1fr auto; font-size:14px}
+ output {font-size:13px}
+}
 </style>
 </head>
 <body>
@@ -97,6 +114,7 @@ form label.inline {display:flex; gap:8px; font-weight:400}
   </div>
   <div class="tools">
     <button id="reset" hidden>Demo</button>
+    <button id="example">Save demo CSV</button>
     <button id="open">Open CSV</button>
   </div>
 </nav></header>
@@ -117,12 +135,32 @@ form label.inline {display:flex; gap:8px; font-weight:400}
         <div><dt>Detected peaks</dt><dd id="count"></dd></div>
         <div><dt>Median RR</dt><dd id="median"></dd></div>
       </dl>
-      <label class="tools">Window
+      <div class="tools transport">
+        <button id="play" aria-pressed="false">Play</button>
+        <label><select id="speed" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+        <label class="tools">Window
         <select id="zoom"><option value="2">2 s</option><option value="6" selected>6 s</option><option value="12">12 s</option><option value="20">20 s</option></select>
-      </label>
+        </label>
+      </div>
     </div>
     <svg xmlns="http://www.w3.org/2000/svg" id="trace" class="plot" role="img" aria-label="Signal with marked peaks over time in seconds"></svg>
     <div class="slider"><span id="start"></span><input type="range" aria-label="Window start" id="scroll" min="0" step="0.001" value="0"><span id="end"></span></div>
+  </section>
+  <section class="interval-panel" aria-label="Intervals between peaks">
+    <div class="row">
+      <div>
+        <h2>Beat intervals</h2>
+        <p id="rrSelection">Select an interval to inspect its ending peak.</p>
+      </div>
+      <dl class="stats compact">
+        <div><dt>SDRR</dt><dd id="sdrr"></dd></div>
+        <div><dt>RMSSD</dt><dd id="rmssd"></dd></div>
+      </dl>
+    </div>
+    <svg id="trend" role="img" aria-label="RR intervals in milliseconds across the recording"></svg>
+    <details><summary>About these measurements</summary>
+      <p>RR is the time between consecutive detected peaks. SDRR is the sample standard deviation of those intervals. RMSSD measures how much successive intervals differ, using the root mean square. Both use all detected beats and can be distorted by missed or extra peaks.</p>
+    </details>
   </section>
   <div class="lower">
     <section>
@@ -307,13 +345,40 @@ function readCSV(text, column) {
   }
   return x;
 }
+
+// Preserve the original beat order when taking successive differences.
+function intervalStats(times) {
+  const rr = times.slice(1).map((t, i) => 1000 * (t - times[i]));
+  const n = rr.length;
+  if (!n) return {rr, median: null, sdrr: null, rmssd: null};
+  const sorted = rr.slice().sort((a, b) => a - b);
+  const median = (sorted[Math.floor(n / 2)] + sorted[Math.floor((n - 1) / 2)]) / 2;
+  const mean = rr.reduce((sum, x) => sum + x, 0) / n;
+  const varianceSum = rr.reduce((sum, x) => sum + (x - mean) ** 2, 0);
+  const diffSum = rr.slice(1).reduce((sum, x, i) => sum + (x - rr[i]) ** 2, 0);
+  return {
+    rr, median,
+    sdrr: n > 1 ? Math.sqrt(varianceSum / (n - 1)) : null,
+    rmssd: n > 1 ? Math.sqrt(diffSum / (n - 1)) : null
+  };
+}
+
+function nearestIndex(sortedTimes, time) {
+  let lo = 0, hi = sortedTimes.length - 1;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (sortedTimes[mid] < time) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo && time - sortedTimes[lo - 1] < sortedTimes[lo] - time ? lo - 1 : lo;
+}
 </script>
 <script>
 "use strict";
 (() => {
 const $ = id => document.getElementById(id);
 const methods = ["sample", "parabola", "spline"];
-let signal, fs, beats, selected, method = "spline", csvText = "";
+let signal, fs, beats, times, stats, selected, method = "spline", csvText = "";
 
 function windowLength() { return Math.min(+$("zoom").value, signal.length / fs); }
 
@@ -399,6 +464,7 @@ function render() {
   $("export").disabled = !beats.length;
   $("selection").textContent = current ? "Peak " + (selected + 1) + " of " + beats.length : "No peaks detected";
   plot($("trace"), start, windowSize, false);
+  drawIntervals();
   for (const m of methods) $(m).textContent = current ? current[m].toFixed(6) + " s" : "—";
   $("closeup").toggleAttribute("hidden", !current);
   if (current) {
@@ -410,11 +476,47 @@ function render() {
   }
 }
 
-function updateMedian() {
-  const rr = beats.slice(1).map((b, i) => (b[method] - beats[i][method]) * 1000).sort((a,b) => a - b);
-  const mid = Math.floor(rr.length / 2);
-  const median = rr.length % 2 ? rr[mid] : (rr[mid] + rr[mid - 1]) / 2;
-  $("median").textContent = rr.length ? median.toFixed(1) + " ms" : "—";
+function updateStats() {
+  times = beats.map(beat => beat[method]);
+  stats = intervalStats(times);
+  for (const key of ["median", "sdrr", "rmssd"]) {
+    $(key).textContent = stats[key] === null ? "—" : stats[key].toFixed(1) + " ms";
+  }
+}
+
+function drawIntervals() {
+  const rr = stats.rr, svg = $("trend");
+  svg.toggleAttribute("hidden", !rr.length);
+  if (!rr.length) {
+    $("rrSelection").textContent = "At least two peaks are needed for an interval.";
+    svg.innerHTML = "";
+    return;
+  }
+  $("rrSelection").textContent = selected
+    ? `Peaks ${selected}–${selected + 1} · ${rr[selected - 1].toFixed(1)} ms`
+    : "Select an interval to inspect its ending peak.";
+  const width = svg.clientWidth || 1000, span = width - 74;
+  const duration = signal.length / fs;
+  const X = t => 56 + span * t / duration;
+  const low = Math.floor(Math.min(...rr) - 1), high = Math.ceil(Math.max(...rr) + 1);
+  const Y = value => 16 + (high - value) * 74 / (high - low);
+  const coords = rr.map((value, i) => [X(times[i + 1]).toFixed(2), Y(value).toFixed(2)]);
+  const dots = coords.length <= width / 6
+    ? coords.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.5" fill="#006f65"/>`).join("") : "";
+  const point = coords[selected - 1];
+  const mark = point
+    ? `<circle cx="${point[0]}" cy="${point[1]}" r="5.5" fill="#c74e20" stroke="white" stroke-width="1.5"/>` : "";
+  svg.setAttribute("viewBox", "0 0 " + width + " 124");
+  svg.innerHTML = `
+    <rect x="${X(+$("scroll").value)}" width="${span * windowLength() / duration}" y="6" height="94" rx="5" fill="#e1f1ed"/>
+    <path d="M56 16H${width-18} M56 90H${width-18}" stroke="#c9ded9" stroke-dasharray="4 4"/>
+    <g fill="#526c71" font-size="12" font-family="sans-serif">
+      <text x="0" y="20">${high}</text><text x="0" y="94">${low}</text>
+      <text x="0" y="58">ms</text><text x="56" y="118">0 s</text>
+      <text x="${width-18}" y="118" text-anchor="end">${duration.toFixed(2)} s</text>
+    </g>
+    <polyline points="${coords.join(" ")}" stroke="#006f65" stroke-width="1.7" fill="none" stroke-linejoin="round"/>
+    ${dots}${mark}`;
 }
 
 function setWindow(center) {
@@ -426,16 +528,18 @@ function setWindow(center) {
 
 function loadSignal(samples, rate, name, initialIndex = name ? 0 : 2) {
   const detected = analyze(samples, rate);
+  stopPlayback();
+  cursor = null;
   signal = samples;
   fs = rate;
   beats = detected;
   selected = Math.max(0, Math.min(initialIndex, beats.length - 1));
   $("source").textContent = name || "Synthetic ECG";
-  $("rateLabel").hidden = Boolean(name);
+  $("rateLabel").hidden = $("example").hidden = Boolean(name);
   $("reset").hidden = !name;
-  $("caption").textContent = (name ? fs + " Hz · " : "") + "Select a peak on the trace to compare timing methods.";
-  updateMedian();
-  setWindow(selected && beats[selected].sample > windowLength() ? beats[selected].sample : 0);
+  $("caption").textContent = (name ? fs + " Hz · " : "") + "Select a peak or interval to inspect its timing.";
+  updateStats();
+  setWindow(times[selected] > windowLength() ? times[selected] : 0);
 }
 
 function demo(index = 2) {
@@ -443,31 +547,102 @@ function demo(index = 2) {
   loadSignal(synthetic(rate), rate, "", index);
 }
 
-$("prev").onclick = () => { selected--; setWindow(beats[selected].sample); };
-$("next").onclick = () => { selected++; setWindow(beats[selected].sample); };
-$("zoom").onchange = () => setWindow(beats[selected]?.sample ?? 0);
-$("scroll").oninput = () => {
-  const center = +$("scroll").value + windowLength() / 2;
-  selectNearest(center);
-};
-function selectNearest(time) {
-  let distance = Infinity;
-  beats.forEach((beat, i) => {
-    const d = Math.abs(beat[method] - time);
-    if (d < distance) { selected = i; distance = d; }
-  });
-  render();
+// Move a lightweight cursor every frame. Redraw only at beat or window changes.
+let frame = null, cursor = null, lastTick = null;
+function stopPlayback() {
+  if (frame !== null) cancelAnimationFrame(frame);
+  frame = lastTick = null;
+  $("play").textContent = "Play";
+  $("play").setAttribute("aria-pressed", "false");
+  $("playhead")?.remove();
 }
+
+function tick(now) {
+  const duration = signal.length / fs;
+  if (lastTick !== null) cursor += (now - lastTick) * +$("speed").value / 1000;
+  lastTick = now;
+  if (cursor >= duration) {
+    stopPlayback();
+    cursor = null;
+    selected = Math.max(0, times.length - 1);
+    setWindow(duration);
+    return;
+  }
+  const index = nearestIndex(times, cursor);
+  if (cursor > +$("scroll").value + windowLength()) {
+    selected = index;
+    setWindow(cursor + windowLength() * 0.4);
+  } else if (index !== selected) {
+    selected = index;
+    render();
+  }
+  const svg = $("trace");
+  let line = $("playhead");
+  if (!line) {
+    line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    line.id = "playhead";
+    line.setAttribute("stroke", "#152e48");
+    line.setAttribute("stroke-width", "1.5");
+    svg.appendChild(line);
+  }
+  const x = 16 + (svg.clientWidth - 32) * (cursor - +$("scroll").value) / windowLength();
+  line.setAttribute("d", `M${x} 5V184`);
+  frame = requestAnimationFrame(tick);
+}
+
+$("play").onclick = () => {
+  if (frame !== null) return stopPlayback();
+  if (cursor === null) {
+    cursor = +$("scroll").value;
+    if (selected === times.length - 1) { cursor = 0; setWindow(0); }
+  }
+  $("play").textContent = "Pause";
+  $("play").setAttribute("aria-pressed", "true");
+  frame = requestAnimationFrame(tick);
+};
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopPlayback(); });
+
+function focusBeat(index) {
+  if (index < 0 || index >= beats.length) return;
+  stopPlayback();
+  selected = index;
+  cursor = times[index];
+  setWindow(cursor);
+}
+
+$("prev").onclick = () => focusBeat(selected - 1);
+$("next").onclick = () => focusBeat(selected + 1);
+$("zoom").onchange = () => {
+  stopPlayback();
+  cursor = times[selected] ?? 0;
+  setWindow(cursor);
+};
+$("scroll").oninput = () => {
+  stopPlayback();
+  cursor = +$("scroll").value;
+  selected = nearestIndex(times, cursor + windowLength() / 2);
+  render();
+};
 $("trace").onclick = event => {
   const box = $("trace").getBoundingClientRect();
-  selectNearest(+$("scroll").value + windowLength() * (event.clientX - box.left - 16) / (box.width - 32));
+  const time = +$("scroll").value + windowLength() * (event.clientX - box.left - 16) / (box.width - 32);
+  if (!times.length) return;
+  stopPlayback();
+  selected = nearestIndex(times, time);
+  cursor = times[selected];
+  render();
+};
+$("trend").onclick = event => {
+  const box = $("trend").getBoundingClientRect();
+  const time = (signal.length / fs) * (event.clientX - box.left - 56) / (box.width - 74);
+  focusBeat(Math.max(1, nearestIndex(times, time)));
 };
 for (const input of document.querySelectorAll('input[name="method"]')) {
-  input.onchange = () => { method = input.value; updateMedian(); render(); };
+  input.onchange = () => { method = input.value; updateStats(); render(); };
 }
 $("rate").onchange = () => demo(selected);
 $("reset").onclick = () => demo();
-$("open").onclick = () => $("importer").showModal();
+$("open").onclick = () => { stopPlayback(); $("importer").showModal(); };
 $("cancel").onclick = () => $("importer").close();
 $("importer").onclose = () => {
   $("upload").reset();
@@ -504,14 +679,19 @@ $("upload").onsubmit = event => {
     $("importer").close();
   } catch (error) { $("error").textContent = error.message; }
 };
-$("export").onclick = () => {
+function downloadCSV(filename, text) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([toCSV(beats, method)], {type:"text/csv"}));
-  a.download = "beats-" + method + ".csv";
+  a.href = URL.createObjectURL(new Blob([text], {type:"text/csv"}));
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+$("export").onclick = () => downloadCSV("beats-" + method + ".csv", toCSV(beats, method));
+$("example").onclick = () => {
+  const rows = Array.from(signal, (v, i) => (i / fs).toFixed(8) + "," + v);
+  downloadCSV("synthetic-" + fs + "Hz.csv", ["time_s,ecg", ...rows, ""].join("\r\n"));
 };
 document.body.classList.add("ready");
 try {

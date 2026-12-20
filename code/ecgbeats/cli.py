@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import beat_times
+from . import beat_times, interval_stats
 
 
 def read_channel(path, column):
@@ -42,6 +42,7 @@ def main(argv=None):
     parser.add_argument("--column", help="CSV signal column (default: ecg)")
     parser.add_argument("--method", choices=["sample", "parabola", "spline"], default="spline")
     parser.add_argument("--invert", action="store_true", help="look for downward peaks")
+    parser.add_argument("--stats", action="store_true", help="include SDRR and RMSSD in milliseconds")
     parser.add_argument("--output", type=Path, help="write beat times to a new CSV")
     args = parser.parse_args(argv)
     if args.demo and (args.fs is not None or args.column or args.invert):
@@ -64,8 +65,8 @@ def main(argv=None):
     except (OSError, ValueError, csv.Error) as error:
         parser.error(str(error))
 
-    print(json.dumps({
-        "beats": len(times),
-        "duration_s": round(len(signal) / fs, 6),
-        "median_rr_ms": round(float(np.median(intervals)) * 1000, 3) if intervals.size else None,
-    }))
+    summary = {"beats": len(times), "duration_s": round(len(signal) / fs, 6)}
+    for key, value in interval_stats(times).items():
+        if args.stats or key == "median_rr_ms":
+            summary[key] = round(value, 3) if value is not None else None
+    print(json.dumps(summary))

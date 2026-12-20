@@ -1,4 +1,4 @@
-"""End-to-end checks for the standalone file. Requires Playwright and Chromium."""
+"""Exercise the Pages assets and the extracted ZIP in Chromium."""
 import csv
 import tempfile
 from pathlib import Path
@@ -14,6 +14,24 @@ def run():
         with ZipFile(root / "ECGbeats.zip") as archive:
             dashboard = Path(archive.extract("dashboard.html", temp))
         browser = engine.chromium.launch()
+        # Simulate a project page at a non-root URL, with no external requests.
+        hosted = browser.new_page()
+        base = "https://example.invalid/ecg-heartbeat-analysis/"
+        assets = {"index.html", "explorer.css", "engine.js", "explorer.js"}
+
+        def serve(route):
+            name = route.request.url.removeprefix(base) or "index.html"
+            if name in assets:
+                route.fulfill(path=root / "docs" / name)
+            else:
+                route.abort()
+
+        hosted.route("**/*", serve)
+        hosted.goto(base)
+        expect(hosted.locator("#count")).to_have_text("24")
+        expect(hosted.locator("#startup")).to_be_hidden()
+        hosted.close()
+
         preview = browser.new_page(java_script_enabled=False, offline=True)
         preview.goto(dashboard.as_uri())
         expect(preview.locator("#startup")).to_be_visible()
@@ -26,6 +44,13 @@ def run():
         page.goto(dashboard.as_uri())
         expect(page.locator("#startup")).to_be_hidden()
         expect(page.locator("#count")).to_have_text("24")
+        page.locator("#play").click()
+        expect(page.locator("#playhead")).to_have_count(1, timeout=4000)
+        page.locator("#play").click()
+        expect(page.locator("#playhead")).to_have_count(0)
+        page.locator("#trend circle").nth(4).click()
+        expect(page.locator("#selection")).to_have_text("Peak 6 of 24")
+        page.locator("#zoom").select_option("20")
         page.locator("#trace circle").nth(1).click()
         expect(page.locator("#selection")).to_have_text("Peak 2 of 24")
         page.locator("#next").click()
@@ -44,6 +69,16 @@ def run():
         assert len(rows) == 24 and rows[0]["rr_ms"] == ""
         assert rows[3]["time_s"] + " s" == page.locator("#parabola").inner_text()
 
+        with page.expect_download() as signal_download:
+            page.locator("#example").click()
+        sample = Path(temp) / "sample.csv"
+        signal_download.value.save_as(sample)
+        page.locator("#open").click()
+        page.locator("#file").set_input_files(sample)
+        page.locator("#fs").fill("60")
+        page.locator("#submit").click()
+        expect(page.locator("#source")).to_have_text("sample.csv")
+        expect(page.locator("#count")).to_have_text("24")
         page.locator("#open").click()
         page.locator("#file").set_input_files({
             "name": "flat.csv", "mimeType": "text/csv",
