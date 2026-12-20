@@ -1,17 +1,25 @@
 # ECG heartbeat analysis
 
-How much precision does an ECG recorder lose when it samples at 60 Hz
-instead of 360 Hz? This Python project compares a sampled
-maximum, a three-point parabola and a natural cubic spline refined with
-Newton's method. It also evaluates beat detection and waveform clustering
-using the [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/1.0.0/).
+At 60 Hz, an ECG records one sample every 16.7 milliseconds. What happens
+when the peak of a heartbeat falls between two samples?
 
-## Results on 22 held-out records
+I tested three ways to estimate the peak time. The simplest picks the highest
+sample. The second fits a parabola through that sample and its two neighbors.
+The third fits a cubic spline and uses Newton’s method to find its peak.
 
-Beat detection F1 changed from **0.992 at 360 Hz** to **0.989 at 60 Hz**.
-Timing was more sensitive to the sampling rate. At 60 Hz, spline interpolation
-cut the mean absolute peak timing error roughly in half compared with picking
-the highest sample.
+[See how the curves fit a single heartbeat at 90 Hz](results/peak_90Hz.png).
+
+## What changed at lower sampling rates?
+
+I used 44 recordings from the [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/1.0.0/),
+tuning the detector on 22 and testing it on the other 22.
+
+The detector still found beats reliably at 60 Hz. Its F1 score dropped from
+0.992 at 360 Hz to 0.989 at 60 Hz. Pinpointing the peak was harder.
+At 60 Hz, picking the highest sample gave an average timing error of 4.79 ms.
+A three-point parabola brought that down to 2.66 ms, close to the spline’s 2.41 ms.
+
+Mean absolute timing error on the test recordings
 
 | Sampling rate | Highest sample | Parabola | Cubic spline |
 | --- | ---: | ---: | ---: |
@@ -19,34 +27,34 @@ the highest sample.
 | 90 Hz | 3.56 ms | 1.87 ms | 1.62 ms |
 | 60 Hz | 4.79 ms | 2.66 ms | 2.41 ms |
 
-These errors use a spline fitted at 360 Hz as the reference, which can favor
-the spline method. The [full results](results/D2_test.csv) also include errors
-relative to the original beat annotations.
+I used a spline fitted to the original 360 Hz signal as the timing reference.
+That choice can favor the spline. The [full results](results/D2_test.csv)
+also show how each method compares with the beat annotations across all six
+sampling rates.
 
-## Reproduce the results
+I also tested [how noise affects detection](results/D1_noise_90Hz.png) and
+[how well waveform clustering separates normal and ventricular beats](results/C2_features.csv).
 
-From the repository root, install the dependencies, cache the 44 eligible
-records and run the 16 experiments.
+## Try it on one recording
+
+Run these commands from the repository root.
 
 ```sh
 python -m pip install -r requirements.txt
+python code/download_data.py 100
+python code/run_all.py --preview
+```
+
+The downloader creates `data/` locally and skips files you already have.
+The preview writes plots and tables to `results/preview/` and skips the
+held-out evaluation.
+
+## Run all 16 experiments
+
+```sh
 python code/download_data.py
 python code/run_all.py
 ```
 
-The download needs internet access and skips cached files. The runner
-uses local data. A full run writes to `results/`. For a quick check with
-record 100 alone, run `python code/download_data.py 100` followed by
-`python code/run_all.py --preview`. Preview outputs stay in
-`results/preview/` and omit the held-out evaluation.
-
-## Where to start
-
-- [Held-out results](results/D2_test.csv) contain the six sampling rates and final scores.
-- [Timing comparison](results/B1_timing_ms.png) shows mean and 95th-percentile timing errors on the tuning records.
-- [90 Hz peak](results/peak_90Hz.png) illustrates both interpolants around one detection.
-- [Noise experiment](results/D1_noise_90Hz.png) uses clean peak references throughout.
-- [Run log](results/run_log.txt) records both record lists, parameters and total runtime.
-
-Clustering
-scores cover matched normal and ventricular beats with complete windows.
+The full run writes to `results/`. The [run log](results/run_log.txt)
+lists the recordings in each group, the settings used and the total runtime.
