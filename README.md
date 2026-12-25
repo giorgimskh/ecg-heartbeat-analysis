@@ -25,18 +25,19 @@ use the Python CLI.
 
 ## How well does it detect beats?
 
-On 22 held-out MIT-BIH recordings, ECGbeats matched 48,283 of 48,443
+On 22 held-out MIT-BIH recordings, ECGbeats matched 47,873 of 48,443
 selected beat annotations at 360 Hz. We used the same channel, annotations
 and ±100 ms matching window for all three detectors.
 
 | Detector | Precision at 360 Hz | Recall at 360 Hz | F1 at 360 Hz | F1 at 60 Hz |
 | --- | ---: | ---: | ---: | ---: |
-| ECGbeats | 98.75% | 99.67% | 99.21% | 98.91% |
+| ECGbeats | 98.74% | 98.82% | 98.78% | 98.79% |
 | WFDB XQRS | 98.45% | 99.20% | 98.82% | 90.27% |
 | WFDB GQRS | 98.54% | 99.82% | 99.18% | 99.06% |
 
-The two highest F1 scores at 360 Hz differ by just 0.03 percentage points.
-GQRS had higher recall and led at 60 Hz. These scores measure detection
+GQRS had the highest F1 at both rates. ECGbeats settings were chosen across
+three more datasets, which costs some recall here and gives fewer false beats
+and better noise tolerance [elsewhere](docs/benchmark.md#how-were-the-settings-chosen). These scores measure detection
 within a window. They do not establish which interpolation method is most
 accurate. See the [benchmark notes](docs/benchmark.md) for the stricter
 ±50 ms comparison, limitations and an investigation of record 207.
@@ -105,8 +106,10 @@ classification or artifact correction is applied.
 
 ### How it works
 
-The detector smooths the signal, groups nearby steep edges, then selects
-local peaks at least 250 ms apart. Choose the same timing method with
+The detector smooths the signal, scales edges to the local signal strength,
+groups nearby steep edges, then selects local peaks at least 250 ms apart.
+The local scale keeps a short noise burst or a change in amplitude from hiding
+beats elsewhere in the recording. Choose the same timing method with
 `--method` in the CLI or `method` in Python.
 
 | Method | Peak time estimate |
@@ -116,7 +119,7 @@ local peaks at least 250 ms apart. Choose the same timing method with
 | `spline` (default) | A local maximum of a natural cubic spline fitted to 12 samples. |
 
 If refinement fails, the detector keeps the sampled time. Noise can produce
-extra peaks and closely spaced beats can be missed. This project is for
+extra peaks, even in a recording without any heartbeat, and closely spaced beats can be missed. This project is for
 research and education. Do not use it for diagnosis or monitoring.
 
 ## Reproduce the experiments

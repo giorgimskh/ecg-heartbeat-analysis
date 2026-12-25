@@ -25,7 +25,8 @@ The split is by recording. It does not establish patient-level independence.
    region while placing its marker away from the annotated timestamp. No
    per-detector delay correction or retuning is applied.
 
-ECGbeats uses parameters tuned on the other 22 recordings. The WFDB
+ECGbeats uses parameters tuned on the other 22 recordings and
+[three more datasets](#how-were-the-settings-chosen). The WFDB
 implementations use their defaults. Treat the comparison as evidence for
 these configurations on this split. Differences of a few hundredths of a
 percentage point are too small to support a general ranking.
@@ -34,13 +35,61 @@ percentage point are too small to support a general ranking.
 
 | Detector | 360 Hz, ±100 ms | 360 Hz, ±50 ms | 60 Hz, ±100 ms | 60 Hz, ±50 ms |
 | --- | ---: | ---: | ---: | ---: |
-| ECGbeats | 99.21% | 98.56% | 98.91% | 95.01% |
+| ECGbeats | 98.78% | 97.93% | 98.79% | 94.86% |
 | WFDB XQRS | 98.82% | 98.02% | 90.27% | 19.29% |
 | WFDB GQRS | 99.18% | 97.24% | 99.06% | 95.69% |
 
 These are pooled F1 scores. XQRS is particularly sensitive to the scoring
 window in the 60 Hz experiment. Review marker offsets before interpreting
 the change as missed beats.
+
+## How were the settings chosen?
+
+Earlier versions divided every edge by one 99th percentile for the whole
+recording. A 1.1 s noise burst could then hide every beat. The detector now
+scales edges to blocks of similar strength. The [robustness tests](../tests/test_robustness.py)
+cover bursts, amplitude drops, pauses and heart rates up to 235 bpm.
+
+The settings were then tuned on part of four PhysioNet datasets and scored
+once on the rest. The rule was the highest mean F1 with each dataset counted
+equally, among settings that keep every beat after an amplitude drop.
+
+| Dataset | Tuning | Test |
+| --- | --- | --- |
+| [MIT-BIH](https://physionet.org/content/mitdb/1.0.0/), 360 and 60 Hz | 22 recordings | The other 22 |
+| [SVDB](https://physionet.org/content/svdb/1.0.0/), 128 Hz | First 39 recordings | Last 39 |
+| [INCART](https://physionet.org/content/incartdb/1.0.0/), 257 Hz | Odd patients, minutes 0–10 | Even patients, minutes 10–20 |
+| [NSTDB](https://physionet.org/content/nstdb/1.0.0/), noisy parts at 18, 12 and 6 dB | Recording 118 | Recording 119 |
+
+Test F1 at ±100 ms, before and after tuning with the local scale in place
+
+| Test data | Before | Tuned | WFDB XQRS | WFDB GQRS |
+| --- | ---: | ---: | ---: | ---: |
+| MIT-BIH, 360 Hz | 99.11% | 98.78% | 98.82% | 99.18% |
+| MIT-BIH, 60 Hz | 98.88% | 98.79% | 90.27% | 99.06% |
+| SVDB | 98.40% | 99.07% | 98.34% | 99.15% |
+| INCART lead I | 91.44% | 91.02% | 92.58% | 93.76% |
+| INCART lead II | 98.26% | 99.25% | 99.14% | 98.92% |
+| NSTDB | 87.06% | 92.18% | 91.22% | 74.36% |
+
+Outside NSTDB, false detections fell from 8,344 to 6,053 and missed beats rose
+from 3,399 to 4,414. On MIT-BIH at 360 Hz, missed beats rose from 109 to 570.
+The original whole-recording scale reached 99.21% there.
+
+A minimum gap of 300 ms scored higher in tuning. It was rejected because it
+finds fewer than half the beats above 200 bpm.
+
+Limits of this comparison
+
+- Overall scores of the MIT-BIH, SVDB and NSTDB test recordings were seen
+  before tuning. They were not used to pick settings. The INCART test minutes
+  were new.
+- NSTDB adds noise to MIT-BIH recordings. Its test is one recording at three
+  noise levels.
+- SVDB, INCART and NSTDB scores count every beat label. MIT-BIH scores use
+  the symbols listed above.
+- The detector still reports beats in pure noise. Check signal quality first.
+- The repository script reproduces the MIT-BIH results only.
 
 ## Why does record 207 stand out?
 

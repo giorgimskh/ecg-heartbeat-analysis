@@ -25,7 +25,7 @@ def beat_times(samples, fs: float, *, method="spline", invert=False) -> np.ndarr
     if invert:
         signal = -signal
 
-    peaks = detect(signal, fs, low=0.1, high=0.4, gap=250)
+    peaks = detect(signal, fs, width=7, low=0.2, high=0.55, gap=250)
     positions = peaks.astype(float)
     if method == "parabola":
         inside = (peaks > 0) & (peaks < len(signal) - 1)

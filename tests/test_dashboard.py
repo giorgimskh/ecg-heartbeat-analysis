@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from ecgbeats import beat_times
+from tests.signals import burst, level_drop, long_pause, pulses
 
 DASHBOARD = Path(__file__).resolve().parents[1] / "dashboard.html"
 
@@ -49,6 +50,18 @@ class DashboardTests(unittest.TestCase):
             "console.log(JSON.stringify(input.map(([fs, x]) => analyze(x, fs))));", cases
         )
         for (fs, x), timings in zip(cases, output, strict=True):
+            self.check_times(fs, x, timings)
+
+    def test_bursts_and_level_changes_match_python(self):
+        cases = []
+        for fs in (60, 250, 360):
+            for change in (burst, level_drop, long_pause):
+                cases.append((fs, change(pulses(fs)[0], fs).tolist()))
+        output = self.run_js(
+            "console.log(JSON.stringify(input.map(([fs, x]) => analyze(x, fs))));", cases
+        )
+        for (fs, x), timings in zip(cases, output, strict=True):
+            self.assertGreater(len(timings), 0)
             self.check_times(fs, x, timings)
 
     def check_times(self, fs, x, timings):

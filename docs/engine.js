@@ -19,8 +19,42 @@ function synthetic(fs) {
   return x;
 }
 
+function percentile(values, fraction) {
+  const sorted = Float64Array.from(values).sort(), pos = (sorted.length - 1) * fraction;
+  const lo = Math.floor(pos), hi = Math.min(lo + 1, sorted.length - 1);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+
+// Adapt to bursts and level changes. Pool two-second blocks of similar strength.
+function localScale(g, fs) {
+  const ratio = 1.5, n = Math.max(1, Math.floor(g.length / (2 * fs)));
+  const cuts = Array.from({length: n + 1}, (_, i) => Math.floor(i * g.length / n));
+  const peaks = cuts.slice(1).map((end, i) => g.subarray(cuts[i], end).reduce((a, b) => Math.max(a, b), 0));
+  const highest = peaks.reduce((a, b) => Math.max(a, b), 0);
+  const levels = new Float64Array(n), scale = new Float64Array(g.length), pools = new Map();
+  for (let i = 0; i < n; i++) {
+    const start = Math.max(0, Math.min(i - 2, n - 5));
+    const local = percentile(peaks.slice(start, start + 5), 0.5);
+    const step = local ? Math.floor(4 * Math.log2(local) + 0.5) : null;
+    if (!pools.has(step)) {
+      const level = local ? 2 ** (step / 4) : 0;
+      const pool = [];
+      peaks.forEach((peak, j) => {
+        if (level / ratio > peak || peak > level * ratio) return;
+        for (let k = cuts[j]; k < cuts[j + 1]; k++) pool.push(g[k]);
+      });
+      pools.set(step, (pool.length ? percentile(pool, 0.99) : 0) || level || highest || 1);
+    }
+    levels[i] = pools.get(step);
+  }
+  // A pause must not turn its background noise into beats.
+  const floor = 0.2 * percentile(levels, 0.5);
+  levels.forEach((level, i) => scale.fill(Math.max(level, floor), cuts[i], cuts[i + 1]));
+  return scale;
+}
+
 function detect(x, fs) {
-  const sigma = 0.008 * fs, radius = Math.ceil(3 * sigma);
+  const sigma = 0.007 * fs, radius = Math.ceil(3 * sigma);
   const kernel = Float64Array.from({length: radius * 2 + 1}, (_, i) =>
     Math.exp(-0.5 * ((i - radius) / sigma) ** 2));
   const total = kernel.reduce((a, b) => a + b, 0);
@@ -31,11 +65,10 @@ function detect(x, fs) {
     }
   }
   for (let i = 1; i < x.length - 1; i++) g[i] = Math.abs(smooth[i + 1] - smooth[i - 1]);
-  const sorted = g.slice().sort(), pos = (x.length - 1) * 0.99, lo = Math.floor(pos);
-  const scale = sorted[lo] + (sorted[lo + 1] - sorted[lo]) * (pos - lo) || sorted[x.length - 1] || 1;
+  const scale = localScale(g, fs);
   const edges = [], candidates = [];
   for (let i = 1; i < x.length - 1; i++) {
-    if (g[i] > g[i - 1] && g[i] >= g[i + 1] && g[i] / scale >= 0.1) edges.push(i);
+    if (g[i] > g[i - 1] && g[i] >= g[i + 1] && g[i] / scale[i] >= 0.2) edges.push(i);
   }
   const reach = roundEven(0.06 * fs), pad = roundEven(0.025 * fs);
   for (let i = 0; i < edges.length; i++) {
@@ -43,13 +76,13 @@ function detect(x, fs) {
     let best = first;
     while (edges[i + 1] - edges[i] <= roundEven(0.04 * fs)) {
       i++;
-      if (g[edges[i]] > g[best]) best = edges[i];
+      if (g[edges[i]] / scale[edges[i]] > g[best] / scale[best]) best = edges[i];
     }
-    if (g[best] / scale < 0.4) continue;
+    if (g[best] / scale[best] < 0.55) continue;
     const last = Math.min(x.length - 1, best + reach, edges[i] + pad);
     let peak = Math.max(0, best - reach, first - pad);
     for (let k = peak + 1; k <= last; k++) if (x[k] > x[peak]) peak = k;
-    candidates.push([g[best], peak]);
+    candidates.push([g[best] / scale[best], peak]);
   }
   const peaks = [], blocked = new Uint8Array(x.length), gap = Math.ceil(fs / 4);
   for (const [, peak] of candidates.sort(([a, i], [b, j]) => b - a || j - i)) {
