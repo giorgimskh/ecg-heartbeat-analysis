@@ -4,10 +4,10 @@ import numpy as np
 
 from .detection import detect
 from .peaks import refine
-from .intervals import interval_stats
+from .intervals import heart_rate, interval_stats
 from .quality import unreliable_sections
 
-__all__ = ["beat_times", "interval_stats", "unreliable_sections"]
+__all__ = ["beat_times", "heart_rate", "interval_stats", "unreliable_sections"]
 
 
 def beat_times(samples, fs: float, *, method="spline", invert=False) -> np.ndarray:

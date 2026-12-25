@@ -74,7 +74,7 @@ form label.inline {display:flex; gap:8px; font-weight:400}
 .interval-panel {margin-top:16px}
 .compact dd {font-size:20px}
 .compact div {min-width:92px}
-#trend {width:100%; display:block; height:124px; cursor:crosshair; touch-action:pan-y}
+#trend,#rates {width:100%; display:block; height:124px; cursor:crosshair; touch-action:pan-y}
 #play {min-width:80px; color:var(--teal); border-color:var(--teal)}
 #play[aria-pressed=true] {color:white; background:var(--teal)}
 summary {cursor:pointer; color:var(--muted); font-size:14px; width:fit-content}

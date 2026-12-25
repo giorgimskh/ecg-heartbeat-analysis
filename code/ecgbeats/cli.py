@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import beat_times, interval_stats, unreliable_sections
+from . import beat_times, heart_rate, interval_stats, unreliable_sections
 
 
 def read_channel(path, column):
@@ -44,12 +44,17 @@ def main(argv=None):
     parser.add_argument("--method", choices=["sample", "parabola", "spline"], default="spline")
     parser.add_argument("--invert", action="store_true", help="look for downward peaks")
     parser.add_argument("--stats", action="store_true", help="include SDRR and RMSSD in milliseconds")
+    parser.add_argument("--heart-rate", type=float, metavar="SECONDS",
+                        help="include the average heart rate in each window of this length")
     parser.add_argument("--output", type=Path, help="write beat times to a new CSV")
     args = parser.parse_args(argv)
     if args.demo and (args.fs is not None or args.column or args.invert):
         parser.error("--fs, --column and --invert apply only to CSV input")
     if args.input and args.fs is None:
         parser.error("--input requires --fs")
+
+    if args.heart_rate is not None and not 1 <= args.heart_rate < float("inf"):
+        parser.error("--heart-rate must be at least 1 second")
 
     try:
         fs = 360 if args.demo else args.fs
@@ -73,6 +78,10 @@ def main(argv=None):
             summary[key] = round(value, 3) if value is not None else None
     seconds = sum(end - start for start, end in unreliable) or 0.0
     summary["unreliable_s"] = round(seconds, 3)
+    if args.heart_rate is not None:
+        summary["heart_rate"] = [
+            {"start_s": start, "end_s": round(end, 3), "bpm": None if bpm is None else round(bpm, 1)}
+            for start, end, bpm in heart_rate(times, len(signal) / fs, args.heart_rate, unreliable)]
     if seconds > len(signal) / fs / 2:
         print("warning: no reliable heartbeat found, the beats may be noise", file=sys.stderr)
     elif unreliable:

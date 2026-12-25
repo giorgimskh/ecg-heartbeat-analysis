@@ -58,6 +58,18 @@
     <svg xmlns="http://www.w3.org/2000/svg" id="trace" class="plot" role="img" aria-label="Signal with marked peaks over time in seconds"></svg>
     <div class="slider"><span id="start"></span><input type="range" aria-label="Window start" id="scroll" min="0" step="0.001" value="0"><span id="end"></span></div>
   </section>
+  <section class="interval-panel" aria-label="Heart rate over time">
+    <div class="row">
+      <div>
+        <h2>Heart rate</h2>
+        <p id="rateText"></p>
+      </div>
+      <label class="tools">Average over
+        <select id="rateWindow"><option value="5" selected>5 s</option><option value="10">10 s</option><option value="30">30 s</option><option value="60">60 s</option></select>
+      </label>
+    </div>
+    <svg id="rates" role="img" aria-label="Average heart rate in each time window"></svg>
+  </section>
   <section class="interval-panel" aria-label="Intervals between peaks">
     <div class="row">
       <div>

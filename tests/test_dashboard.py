@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ecgbeats import beat_times, unreliable_sections
+from ecgbeats import beat_times, heart_rate, unreliable_sections
 from tests.signals import burst, level_drop, long_pause, noise, pulses
 
 DASHBOARD = Path(__file__).resolve().parents[1] / "dashboard.html"
@@ -118,6 +118,19 @@ class DashboardTests(unittest.TestCase):
             expected = interval_stats(times)
             for metric, key in (("median", "median_rr_ms"), ("sdrr", "sdrr_ms"), ("rmssd", "rmssd_ms")):
                 self.assertAlmostEqual(stats[metric], expected[key])
+
+    def test_heart_rate_matches_python(self):
+        rng = np.random.default_rng(5)
+        times = np.cumsum(rng.uniform(0.4, 1.4, 70)).tolist()
+        cases = [[times, 65.3, size, bad] for size in (5, 10, 30, 60) for bad in ([], [[20, 30]], [[0, 65.3]])]
+        cases += [[[], 5, 10, []], [[1, 2], 5, 10, []]]
+        output = self.run_js("console.log(JSON.stringify(input.map(c => heartRate(...c))));", cases)
+        for case, rates in zip(cases, output, strict=True):
+            expected = heart_rate(*case)
+            self.assertEqual(len(rates), len(expected))
+            for actual, window in zip(rates, expected):
+                for a, b in zip(actual, window, strict=True):
+                    self.assertAlmostEqual(a, b)
 
     def test_peak_navigation(self):
         actual = self.run_js("""

@@ -9,7 +9,7 @@ from collections import defaultdict
 import numpy as np
 
 from download_data import records, root
-from ecgbeats import beat_times
+from ecgbeats import beat_times, heart_rate
 from ecgbeats.detection import match
 
 BEATS = frozenset("NLRejVEAaJS")
@@ -43,7 +43,13 @@ def metrics(counts):
             2 * tp / max(1, 2 * tp + fp + fn))
 
 
-def evaluate(names):
+def rate_errors(reference, predictions, duration):
+    """Absolute heart rate errors in bpm over ten-second windows."""
+    pairs = zip(heart_rate(reference, duration), heart_rate(np.unique(predictions), duration))
+    return [abs(a - b) for (*_, a), (*_, b) in pairs if a is not None and b is not None]
+
+
+def evaluate(names, errors):
     import wfdb
     from wfdb.processing import gqrs_detect, xqrs_detect
 
@@ -63,6 +69,8 @@ def evaluate(names):
                 "XQRS": xqrs_detect(x, fs, verbose=False) / fs,
                 "GQRS": gqrs_detect(x, fs) / fs,
             }
+            for detector, times in predictions.items():
+                errors[fs, detector] += rate_errors(reference, times, len(signal) / 360)
             for window in WINDOWS_MS:
                 for detector, times in predictions.items():
                     counts = score(reference, times, window, excluded)
@@ -96,10 +104,15 @@ def main():
     if missing:
         parser.error("missing data. Run python code/download_data.py " + " ".join(missing))
     target = root / "results" / ("preview" if args.preview else "") / "benchmark.csv"
-    rows = list(evaluate(names))
+    errors = defaultdict(list)
+    rows = list(evaluate(names, errors))
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open("w", encoding="utf-8", newline="") as f:
         report(rows, f)
+    print("Heart rate over 10 s windows")
+    for (fs, detector), values in errors.items():
+        print(f"{fs:3}  {detector:<11} mean error {np.mean(values):5.2f} bpm, "
+              f"within 5 bpm {np.mean(np.array(values) <= 5):6.1%} of {len(values)}")
     print(f"{len(names)} recording(s) · {target.relative_to(root)}")
 
 

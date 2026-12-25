@@ -240,6 +240,17 @@ function intervalStats(times) {
   };
 }
 
+// Mirror ecgbeats.heart_rate. An interval belongs to the window in which it ends.
+function heartRate(times, duration, size, unreliable = []) {
+  const usable = times.slice(1).map((end, i) => [times[i], end])
+    .filter(([first, last]) => unreliable.every(([start, end]) => last < start || first >= end));
+  return Array.from({length: Math.ceil(duration / size)}, (_, i) => {
+    const rr = usable.filter(([, last]) => last >= i * size && last < (i + 1) * size);
+    const total = rr.reduce((sum, [first, last]) => sum + last - first, 0);
+    return [i * size, Math.min((i + 1) * size, duration), rr.length >= 2 ? 60 * rr.length / total : null];
+  });
+}
+
 function nearestIndex(sortedTimes, time) {
   let lo = 0, hi = sortedTimes.length - 1;
   while (lo < hi) {

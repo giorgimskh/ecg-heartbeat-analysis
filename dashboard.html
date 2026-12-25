@@ -83,7 +83,7 @@ form label.inline {display:flex; gap:8px; font-weight:400}
 .interval-panel {margin-top:16px}
 .compact dd {font-size:20px}
 .compact div {min-width:92px}
-#trend {width:100%; display:block; height:124px; cursor:crosshair; touch-action:pan-y}
+#trend,#rates {width:100%; display:block; height:124px; cursor:crosshair; touch-action:pan-y}
 #play {min-width:80px; color:var(--teal); border-color:var(--teal)}
 #play[aria-pressed=true] {color:white; background:var(--teal)}
 summary {cursor:pointer; color:var(--muted); font-size:14px; width:fit-content}
@@ -147,6 +147,18 @@ details p {margin-top:8px; max-width:80ch}
     <p id="quality" role="status" hidden></p>
     <svg xmlns="http://www.w3.org/2000/svg" id="trace" class="plot" role="img" aria-label="Signal with marked peaks over time in seconds"></svg>
     <div class="slider"><span id="start"></span><input type="range" aria-label="Window start" id="scroll" min="0" step="0.001" value="0"><span id="end"></span></div>
+  </section>
+  <section class="interval-panel" aria-label="Heart rate over time">
+    <div class="row">
+      <div>
+        <h2>Heart rate</h2>
+        <p id="rateText"></p>
+      </div>
+      <label class="tools">Average over
+        <select id="rateWindow"><option value="5" selected>5 s</option><option value="10">10 s</option><option value="30">30 s</option><option value="60">60 s</option></select>
+      </label>
+    </div>
+    <svg id="rates" role="img" aria-label="Average heart rate in each time window"></svg>
   </section>
   <section class="interval-panel" aria-label="Intervals between peaks">
     <div class="row">
@@ -441,6 +453,17 @@ function intervalStats(times) {
   };
 }
 
+// Mirror ecgbeats.heart_rate. An interval belongs to the window in which it ends.
+function heartRate(times, duration, size, unreliable = []) {
+  const usable = times.slice(1).map((end, i) => [times[i], end])
+    .filter(([first, last]) => unreliable.every(([start, end]) => last < start || first >= end));
+  return Array.from({length: Math.ceil(duration / size)}, (_, i) => {
+    const rr = usable.filter(([, last]) => last >= i * size && last < (i + 1) * size);
+    const total = rr.reduce((sum, [first, last]) => sum + last - first, 0);
+    return [i * size, Math.min((i + 1) * size, duration), rr.length >= 2 ? 60 * rr.length / total : null];
+  });
+}
+
 function nearestIndex(sortedTimes, time) {
   let lo = 0, hi = sortedTimes.length - 1;
   while (lo < hi) {
@@ -548,6 +571,7 @@ function render() {
   $("export").disabled = !beats.length;
   $("selection").textContent = current ? "Peak " + (selected + 1) + " of " + beats.length : "No peaks detected";
   plot($("trace"), start, windowSize, false);
+  drawRates();
   drawIntervals();
   for (const m of methods) $(m).textContent = current ? current[m].toFixed(6) + " s" : "—";
   $("closeup").toggleAttribute("hidden", !current);
@@ -566,6 +590,42 @@ function updateStats() {
   for (const key of ["median", "sdrr", "rmssd"]) {
     $(key).textContent = stats[key] === null ? "—" : stats[key].toFixed(1) + " ms";
   }
+}
+
+function drawRates() {
+  const size = +$("rateWindow").value, duration = signal.length / fs, svg = $("rates");
+  const windows = heartRate(times, duration, size, unreliable);
+  const known = windows.filter(([, , bpm]) => bpm !== null), values = known.map(([, , bpm]) => bpm);
+  svg.toggleAttribute("hidden", !known.length);
+  if (!known.length) {
+    $("rateText").textContent = "Too few reliable beats to calculate a heart rate.";
+    svg.innerHTML = "";
+    return;
+  }
+  const least = values.reduce((a, b) => Math.min(a, b)), most = values.reduce((a, b) => Math.max(a, b));
+  const missing = windows.length - known.length;
+  $("rateText").textContent = (Math.round(least) === Math.round(most) ? `${Math.round(most)}`
+    : `${Math.round(least)}–${Math.round(most)}`) + " beats per minute"
+    + (missing ? ` · ${missing} of ${windows.length} windows without a reliable rate` : "");
+  const width = svg.clientWidth || 1000, span = width - 74;
+  const X = t => 56 + span * t / duration;
+  const low = Math.floor(least - 5), high = Math.ceil(most + 5);
+  const Y = value => 16 + (high - value) * 74 / (high - low);
+  const lines = known.map(([start, end, bpm]) => {
+    const a = X(start), b = X(end), y = Y(bpm);
+    const label = b - a >= 34
+      ? `<text x="${(a + b) / 2}" y="${y - 7}" text-anchor="middle" fill="#112e34" font-size="12" font-weight="600" font-family="sans-serif">${Math.round(bpm)}</text>` : "";
+    return `<path class="rate" d="M${a + Math.min(2, (b - a) / 8)} ${y}H${b - Math.min(2, (b - a) / 8)}" stroke="#006f65" stroke-width="3"/>${label}`;
+  });
+  svg.setAttribute("viewBox", "0 0 " + width + " 124");
+  svg.innerHTML = `
+    <rect x="${X(+$("scroll").value)}" width="${span * windowLength() / duration}" y="6" height="94" rx="5" fill="#e1f1ed"/>
+    <path d="M56 16H${width-18} M56 90H${width-18}" stroke="#c9ded9" stroke-dasharray="4 4"/>
+    <g fill="#526c71" font-size="12" font-family="sans-serif">
+      <text x="0" y="20">${high}</text><text x="0" y="94">${low}</text>
+      <text x="0" y="58">bpm</text><text x="56" y="118">0 s</text>
+      <text x="${width-18}" y="118" text-anchor="end">${duration.toFixed(2)} s</text>
+    </g>${lines.join("")}`;
 }
 
 function drawIntervals() {
@@ -725,6 +785,12 @@ $("trace").onclick = event => {
   selected = nearestIndex(times, time);
   cursor = times[selected];
   render();
+};
+$("rateWindow").onchange = render;
+$("rates").onclick = event => {
+  const box = $("rates").getBoundingClientRect();
+  const time = (signal.length / fs) * (event.clientX - box.left - 56) / (box.width - 74);
+  focusBeat(nearestIndex(times, time));
 };
 $("trend").onclick = event => {
   const box = $("trend").getBoundingClientRect();

@@ -2,6 +2,23 @@
 
 [Back to ECGbeats](../README.md) · [Scoring code](../code/benchmark.py) · [Offline tests](../tests/test_benchmark.py)
 
+## What still works at 60 samples per second?
+
+The study asks whether a wearable can keep only one ECG sample in six and still
+measure the heart well.
+
+| Question | Answer | Result |
+| --- | --- | --- |
+| Can we find the beats? | **Yes** | 98.7% of real beats found, 98.9% of detections correct |
+| Can we measure heart rate? | **Yes, usually** | Off by 1.3 beats per minute on average. 90% of 10-second readings were within 5 |
+| Can we time each peak exactly? | **Partly** | Average error of 4.8 ms, cut to 2.4 ms by estimating between samples |
+| Can we spot abnormal beats by shape? | **Not reliably** | Flagged 93% of ventricular (abnormal) beats, but also 45% of normal ones |
+
+Results come from 22 real recordings that were not used to choose the settings.
+The first two rows come from `code/benchmark.py` and the last two from the
+separate study in `code/run_all.py`, which [tunes its own detector](#reproduce-the-table).
+Timing is compared with a refined peak at 360 samples per second.
+
 ## Protocol
 
 The [record list](../code/download_data.py) contains 44 MIT-BIH recordings.
@@ -42,6 +59,22 @@ percentage point are too small to support a general ranking.
 These are pooled F1 scores. XQRS is particularly sensitive to the scoring
 window in the 60 Hz experiment. Review marker offsets before interpreting
 the change as missed beats.
+
+## How accurate is the heart rate?
+
+The script also calculates the average heart rate in each ten-second window,
+from the detected beats and from the annotated beats. It uses the same formula
+for both and does not skip unreliable sections. Windows need at least two
+intervals from each source.
+
+| Detector | 360 Hz, mean error | 360 Hz, within 5 bpm | 60 Hz, mean error | 60 Hz, within 5 bpm |
+| --- | ---: | ---: | ---: | ---: |
+| ECGbeats | 1.28 bpm | 91.6% | 1.25 bpm | 90.3% |
+| WFDB XQRS | 0.87 bpm | 94.2% | 10.17 bpm | 69.4% |
+| WFDB GQRS | 0.79 bpm | 93.1% | 0.90 bpm | 92.4% |
+
+One missed or extra beat changes a ten-second average by several bpm, so most
+large errors come from detection and not from peak timing.
 
 ## How were the settings chosen?
 
@@ -151,6 +184,12 @@ python code/download_data.py
 python code/benchmark.py
 ```
 
+For a quick smoke test use `python code/download_data.py 100` and
+`python code/benchmark.py --preview`. To run the 16 experiments covering
+parameter tuning, peak timing, clustering and noise, run `python code/run_all.py`
+with all recordings or add `--preview` for record 100. Downloads and outputs
+stay in the ignored `data/` and `results/` folders.
+
 The reference run used Python 3.14, NumPy 2.5.3 and WFDB 6.3.0. The script
 prints pooled metrics and writes per-record and pooled counts to
 `results/benchmark.csv`. Preview mode uses **only** tuning record 100,
@@ -161,3 +200,5 @@ This comparison scores the times returned by the public API. The two can
 differ slightly at the tolerance boundary. For the separate interpolation
 experiment, the 360 Hz spline reference can favor spline interpolation.
 Check the raw annotation errors in `D2_test.csv` alongside that reference.
+
+The recordings are distributed separately under [PhysioNet’s terms](https://physionet.org/content/mitdb/1.0.0/).

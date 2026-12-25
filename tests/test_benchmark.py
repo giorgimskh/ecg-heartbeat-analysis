@@ -10,7 +10,7 @@ import numpy as np
 
 # Use the installed package and locate the separate research scripts.
 sys.path.append(str(Path(__file__).resolve().parents[1] / "code"))
-from benchmark import TEST_RECORDS, metrics, records, report, score
+from benchmark import TEST_RECORDS, metrics, rate_errors, records, report, score
 
 
 class ProtocolTests(unittest.TestCase):
@@ -32,6 +32,11 @@ class ProtocolTests(unittest.TestCase):
         counts = score([1], [1, 2, 3], 100, excluded=[1.02, 1.95, 2.04])
         self.assertEqual(counts, (1, 2, 0, 1))
         self.assertEqual(metrics(counts), (1 / 3, 1, 0.5))
+
+    def test_heart_rate_error(self):
+        # 60 bpm against 120 bpm in the first window. The second has no beats.
+        errors = rate_errors(np.arange(0.5, 10), np.arange(0.25, 10, 0.5), 20)
+        np.testing.assert_allclose(errors, [60])
 
     def test_empty_inputs(self):
         self.assertEqual(metrics(score([], [], 100)), (0, 0, 0))

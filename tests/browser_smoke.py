@@ -51,6 +51,10 @@ def run():
         expect(page.locator("#playhead")).to_have_count(0)
         page.locator("#trend circle").nth(4).click()
         expect(page.locator("#selection")).to_have_text("Peak 6 of 24")
+        expect(page.locator("#rates .rate")).to_have_count(4)
+        expect(page.locator("#rateText")).to_contain_text("beats per minute")
+        page.locator("#rateWindow").select_option("10")
+        expect(page.locator("#rates .rate")).to_have_count(2)
         page.locator("#zoom").select_option("20")
         page.locator("#trace circle").nth(1).click()
         expect(page.locator("#selection")).to_have_text("Peak 2 of 24")
@@ -92,6 +96,8 @@ def run():
         page.locator("#submit").click()
         expect(page.locator("#quality")).to_contain_text("No reliable heartbeat found")
         expect(page.locator("#trace .unreliable")).to_have_count(1)
+        expect(page.locator("#rateText")).to_contain_text("Too few reliable beats")
+        expect(page.locator("#rates")).to_be_hidden()
         page.locator("#open").click()
         page.locator("#file").set_input_files({
             "name": "flat.csv", "mimeType": "text/csv",
