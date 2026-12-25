@@ -35,5 +35,5 @@ class IntervalTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as extended:
             main(["--demo", "--stats"])
         usual = json.loads(default.getvalue())
-        self.assertEqual(set(usual), {"beats", "duration_s", "median_rr_ms"})
+        self.assertEqual(set(usual), {"beats", "duration_s", "median_rr_ms", "unreliable_s"})
         self.assertEqual(json.loads(extended.getvalue()), {**usual, "sdrr_ms": 0, "rmssd_ms": 0})

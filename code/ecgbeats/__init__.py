@@ -5,8 +5,9 @@ import numpy as np
 from .detection import detect
 from .peaks import refine
 from .intervals import interval_stats
+from .quality import unreliable_sections
 
-__all__ = ["beat_times", "interval_stats"]
+__all__ = ["beat_times", "interval_stats", "unreliable_sections"]
 
 
 def beat_times(samples, fs: float, *, method="spline", invert=False) -> np.ndarray:

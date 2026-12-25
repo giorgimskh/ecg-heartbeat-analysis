@@ -53,18 +53,24 @@ function localScale(g, fs) {
   return scale;
 }
 
-function detect(x, fs) {
+// Signed edge strength after Gaussian smoothing.
+function slope(x, fs) {
   const sigma = 0.007 * fs, radius = Math.ceil(3 * sigma);
   const kernel = Float64Array.from({length: radius * 2 + 1}, (_, i) =>
     Math.exp(-0.5 * ((i - radius) / sigma) ** 2));
   const total = kernel.reduce((a, b) => a + b, 0);
-  const smooth = new Float64Array(x.length), g = new Float64Array(x.length);
+  const smooth = new Float64Array(x.length), edges = new Float64Array(x.length);
   for (let i = 0; i < x.length; i++) {
     for (let j = 0; j < kernel.length; j++) {
       smooth[i] += x[Math.min(x.length - 1, Math.max(0, i + j - radius))] * (kernel[j] / total);
     }
   }
-  for (let i = 1; i < x.length - 1; i++) g[i] = Math.abs(smooth[i + 1] - smooth[i - 1]);
+  for (let i = 1; i < x.length - 1; i++) edges[i] = smooth[i + 1] - smooth[i - 1];
+  return edges;
+}
+
+function detect(x, fs) {
+  const g = slope(x, fs).map(Math.abs);
   const scale = localScale(g, fs);
   const edges = [], candidates = [];
   for (let i = 1; i < x.length - 1; i++) {
@@ -92,6 +98,43 @@ function detect(x, fs) {
     }
   }
   return peaks.sort((a, b) => a - b);
+}
+
+// Mirror ecgbeats.quality. Real beats look alike and stand out from the signal between them.
+function unreliableSections(x, fs, times) {
+  const limit = 4.5, edges = slope(x, fs), size = x.length;
+  const near = roundEven(0.08 * fs), reach = roundEven(0.1 * fs);
+  const all = times.map(t => roundEven(t * fs)), background = new Uint8Array(size).fill(1);
+  for (const p of all) background.fill(0, Math.max(0, p - reach), p + reach + 1);
+  const peaks = all.filter(p => p >= reach && p < size - reach);
+  const n = Math.max(1, Math.floor(size / (10 * fs))), sections = [];
+  for (let s = 0; s < n; s++) {
+    const start = Math.floor(s * size / n), end = Math.floor((s + 1) * size / n);
+    const beats = peaks.filter(p => p >= start && p < end);
+    let count = 0, power = 0;
+    for (let i = start; i < end; i++) if (background[i]) { count++; power += edges[i] ** 2; }
+    if (beats.length < 3 || count < fs / 4) continue;
+    const height = percentile(beats.map(p =>
+      edges.subarray(p - reach, p + reach + 1).reduce((a, b) => Math.max(a, Math.abs(b)), 0)), 0.5);
+    const shapes = beats.map(p => {
+      const shape = edges.slice(p - near, p + near + 1);
+      const norm = Math.sqrt(shape.reduce((a, b) => a + b * b, 0)) || 1;
+      return shape.map(v => v / norm);
+    });
+    // Compare each beat with its closest half, so mixed beat types still pass.
+    const similar = shapes.map((a, i) => {
+      const others = shapes.filter((_, j) => j !== i)
+        .map(b => a.reduce((sum, v, k) => sum + v * b[k], 0)).sort((p, q) => p - q);
+      const closest = others.slice(Math.floor(others.length / 2));
+      return closest.reduce((sum, v) => sum + v, 0) / closest.length;
+    });
+    if (percentile(similar, 0.5) * height < limit * Math.sqrt(power / count)) {
+      const last = sections[sections.length - 1];
+      if (last && last[1] === start / fs) last[1] = end / fs;
+      else sections.push([start / fs, end / fs]);
+    }
+  }
+  return sections;
 }
 
 // Natural cubic spline through the 12 samples surrounding a detected peak.

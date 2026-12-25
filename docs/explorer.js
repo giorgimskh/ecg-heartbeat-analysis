@@ -2,7 +2,7 @@
 (() => {
 const $ = id => document.getElementById(id);
 const methods = ["sample", "parabola", "spline"];
-let signal, fs, beats, times, stats, selected, method = "spline", csvText = "";
+let signal, fs, unreliable, beats, times, stats, selected, method = "spline", csvText = "";
 
 function windowLength() { return Math.min(+$("zoom").value, signal.length / fs); }
 
@@ -21,6 +21,12 @@ function plot(svg, start, duration, detail) {
   const point = i => X(i / fs).toFixed(2) + "," + Y(signal[i]).toFixed(2);
   const ticks = width < 340 ? 2 : width < 620 ? 4 : 8;
   let html = '<rect width="100%" height="100%" rx="8" fill="#f7faf9"/>';
+  if (!detail) {
+    for (const [from, to] of unreliable) {
+      const a = Math.max(from, start), b = Math.min(to, start + duration);
+      if (a < b) html += `<rect class="unreliable" x="${X(a)}" width="${X(b) - X(a)}" height="${height - 28}" fill="#fbe6dc"/>`;
+    }
+  }
   for (let i = 1; i < 6; i++) {
     const y = i * (height - 28) / 6;
     html += `<path d="M0 ${y}H${width}" stroke="#dce9e6"/>`;
@@ -150,6 +156,14 @@ function setWindow(center) {
   render();
 }
 
+function showQuality() {
+  const seconds = unreliable.reduce((sum, [start, end]) => sum + end - start, 0);
+  $("quality").hidden = !seconds;
+  $("quality").textContent = !seconds ? "" : seconds > signal.length / fs / 2
+    ? "No reliable heartbeat found. The marked peaks may be noise."
+    : `${seconds.toFixed(1)} s of this recording looks unreliable. Peaks in the shaded parts may be noise.`;
+}
+
 function loadSignal(samples, rate, name, initialIndex = name ? 0 : 2) {
   const detected = analyze(samples, rate);
   stopPlayback();
@@ -157,6 +171,8 @@ function loadSignal(samples, rate, name, initialIndex = name ? 0 : 2) {
   signal = samples;
   fs = rate;
   beats = detected;
+  unreliable = unreliableSections(signal, fs, beats.map(beat => beat.spline));
+  showQuality();
   selected = Math.max(0, Math.min(initialIndex, beats.length - 1));
   $("source").textContent = name || "Synthetic ECG";
   $("rateLabel").hidden = $("example").hidden = Boolean(name);

@@ -48,6 +48,7 @@ dt {font-size:13px; font-weight:500; color:var(--muted)}
 dd {margin:0; font-size:26px; font-weight:630; letter-spacing:-.6px}
 dd span {font-size:15px; margin-left:2px; color:var(--muted); font-weight:500}
 .plot {width:100%; display:block; min-height:190px; margin:10px 0; touch-action:pan-y; cursor:crosshair}
+#quality {margin-top:10px; padding:9px 12px; border-radius:9px; background:#fbe6dc; color:#8a2d1c; font-weight:600}
 .slider {display:flex; align-items:center; gap:15px; color:var(--muted); font-size:13px}
 .slider input {flex:1; min-width:0}
 .lower {display:grid; grid-template-columns:1.08fr 1fr; gap:16px; margin-top:16px}
@@ -143,6 +144,7 @@ details p {margin-top:8px; max-width:80ch}
         </label>
       </div>
     </div>
+    <p id="quality" role="status" hidden></p>
     <svg xmlns="http://www.w3.org/2000/svg" id="trace" class="plot" role="img" aria-label="Signal with marked peaks over time in seconds"></svg>
     <div class="slider"><span id="start"></span><input type="range" aria-label="Window start" id="scroll" min="0" step="0.001" value="0"><span id="end"></span></div>
   </section>
@@ -252,18 +254,24 @@ function localScale(g, fs) {
   return scale;
 }
 
-function detect(x, fs) {
+// Signed edge strength after Gaussian smoothing.
+function slope(x, fs) {
   const sigma = 0.007 * fs, radius = Math.ceil(3 * sigma);
   const kernel = Float64Array.from({length: radius * 2 + 1}, (_, i) =>
     Math.exp(-0.5 * ((i - radius) / sigma) ** 2));
   const total = kernel.reduce((a, b) => a + b, 0);
-  const smooth = new Float64Array(x.length), g = new Float64Array(x.length);
+  const smooth = new Float64Array(x.length), edges = new Float64Array(x.length);
   for (let i = 0; i < x.length; i++) {
     for (let j = 0; j < kernel.length; j++) {
       smooth[i] += x[Math.min(x.length - 1, Math.max(0, i + j - radius))] * (kernel[j] / total);
     }
   }
-  for (let i = 1; i < x.length - 1; i++) g[i] = Math.abs(smooth[i + 1] - smooth[i - 1]);
+  for (let i = 1; i < x.length - 1; i++) edges[i] = smooth[i + 1] - smooth[i - 1];
+  return edges;
+}
+
+function detect(x, fs) {
+  const g = slope(x, fs).map(Math.abs);
   const scale = localScale(g, fs);
   const edges = [], candidates = [];
   for (let i = 1; i < x.length - 1; i++) {
@@ -291,6 +299,43 @@ function detect(x, fs) {
     }
   }
   return peaks.sort((a, b) => a - b);
+}
+
+// Mirror ecgbeats.quality. Real beats look alike and stand out from the signal between them.
+function unreliableSections(x, fs, times) {
+  const limit = 4.5, edges = slope(x, fs), size = x.length;
+  const near = roundEven(0.08 * fs), reach = roundEven(0.1 * fs);
+  const all = times.map(t => roundEven(t * fs)), background = new Uint8Array(size).fill(1);
+  for (const p of all) background.fill(0, Math.max(0, p - reach), p + reach + 1);
+  const peaks = all.filter(p => p >= reach && p < size - reach);
+  const n = Math.max(1, Math.floor(size / (10 * fs))), sections = [];
+  for (let s = 0; s < n; s++) {
+    const start = Math.floor(s * size / n), end = Math.floor((s + 1) * size / n);
+    const beats = peaks.filter(p => p >= start && p < end);
+    let count = 0, power = 0;
+    for (let i = start; i < end; i++) if (background[i]) { count++; power += edges[i] ** 2; }
+    if (beats.length < 3 || count < fs / 4) continue;
+    const height = percentile(beats.map(p =>
+      edges.subarray(p - reach, p + reach + 1).reduce((a, b) => Math.max(a, Math.abs(b)), 0)), 0.5);
+    const shapes = beats.map(p => {
+      const shape = edges.slice(p - near, p + near + 1);
+      const norm = Math.sqrt(shape.reduce((a, b) => a + b * b, 0)) || 1;
+      return shape.map(v => v / norm);
+    });
+    // Compare each beat with its closest half, so mixed beat types still pass.
+    const similar = shapes.map((a, i) => {
+      const others = shapes.filter((_, j) => j !== i)
+        .map(b => a.reduce((sum, v, k) => sum + v * b[k], 0)).sort((p, q) => p - q);
+      const closest = others.slice(Math.floor(others.length / 2));
+      return closest.reduce((sum, v) => sum + v, 0) / closest.length;
+    });
+    if (percentile(similar, 0.5) * height < limit * Math.sqrt(power / count)) {
+      const last = sections[sections.length - 1];
+      if (last && last[1] === start / fs) last[1] = end / fs;
+      else sections.push([start / fs, end / fs]);
+    }
+  }
+  return sections;
 }
 
 // Natural cubic spline through the 12 samples surrounding a detected peak.
@@ -411,7 +456,7 @@ function nearestIndex(sortedTimes, time) {
 (() => {
 const $ = id => document.getElementById(id);
 const methods = ["sample", "parabola", "spline"];
-let signal, fs, beats, times, stats, selected, method = "spline", csvText = "";
+let signal, fs, unreliable, beats, times, stats, selected, method = "spline", csvText = "";
 
 function windowLength() { return Math.min(+$("zoom").value, signal.length / fs); }
 
@@ -430,6 +475,12 @@ function plot(svg, start, duration, detail) {
   const point = i => X(i / fs).toFixed(2) + "," + Y(signal[i]).toFixed(2);
   const ticks = width < 340 ? 2 : width < 620 ? 4 : 8;
   let html = '<rect width="100%" height="100%" rx="8" fill="#f7faf9"/>';
+  if (!detail) {
+    for (const [from, to] of unreliable) {
+      const a = Math.max(from, start), b = Math.min(to, start + duration);
+      if (a < b) html += `<rect class="unreliable" x="${X(a)}" width="${X(b) - X(a)}" height="${height - 28}" fill="#fbe6dc"/>`;
+    }
+  }
   for (let i = 1; i < 6; i++) {
     const y = i * (height - 28) / 6;
     html += `<path d="M0 ${y}H${width}" stroke="#dce9e6"/>`;
@@ -559,6 +610,14 @@ function setWindow(center) {
   render();
 }
 
+function showQuality() {
+  const seconds = unreliable.reduce((sum, [start, end]) => sum + end - start, 0);
+  $("quality").hidden = !seconds;
+  $("quality").textContent = !seconds ? "" : seconds > signal.length / fs / 2
+    ? "No reliable heartbeat found. The marked peaks may be noise."
+    : `${seconds.toFixed(1)} s of this recording looks unreliable. Peaks in the shaded parts may be noise.`;
+}
+
 function loadSignal(samples, rate, name, initialIndex = name ? 0 : 2) {
   const detected = analyze(samples, rate);
   stopPlayback();
@@ -566,6 +625,8 @@ function loadSignal(samples, rate, name, initialIndex = name ? 0 : 2) {
   signal = samples;
   fs = rate;
   beats = detected;
+  unreliable = unreliableSections(signal, fs, beats.map(beat => beat.spline));
+  showQuality();
   selected = Math.max(0, Math.min(initialIndex, beats.length - 1));
   $("source").textContent = name || "Synthetic ECG";
   $("rateLabel").hidden = $("example").hidden = Boolean(name);

@@ -3,11 +3,12 @@
 import argparse
 import csv
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 
-from . import beat_times, interval_stats
+from . import beat_times, interval_stats, unreliable_sections
 
 
 def read_channel(path, column):
@@ -55,6 +56,7 @@ def main(argv=None):
         signal = demo() if args.demo else read_channel(args.input, args.column or "ecg")
         times = beat_times(signal, fs, method=args.method, invert=args.invert)
         intervals = np.diff(times)
+        unreliable = unreliable_sections(signal, fs, times)
         if args.output:
             with args.output.open("x", newline="", encoding="utf-8") as target:
                 writer = csv.writer(target)
@@ -69,4 +71,11 @@ def main(argv=None):
     for key, value in interval_stats(times).items():
         if args.stats or key == "median_rr_ms":
             summary[key] = round(value, 3) if value is not None else None
+    seconds = sum(end - start for start, end in unreliable) or 0.0
+    summary["unreliable_s"] = round(seconds, 3)
+    if seconds > len(signal) / fs / 2:
+        print("warning: no reliable heartbeat found, the beats may be noise", file=sys.stderr)
+    elif unreliable:
+        places = ", ".join(f"{start:.1f}-{end:.1f} s" for start, end in unreliable)
+        print(f"warning: beats may be noise at {places}", file=sys.stderr)
     print(json.dumps(summary))

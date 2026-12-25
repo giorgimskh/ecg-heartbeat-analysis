@@ -56,7 +56,7 @@ ecgbeats --demo
 The CLI smoke test uses ten synthetic pulses one second apart.
 
 ```json
-{"beats": 10, "duration_s": 10.0, "median_rr_ms": 1000.0}
+{"beats": 10, "duration_s": 10.0, "median_rr_ms": 1000.0, "unreliable_s": 0.0}
 ```
 
 ### Analyze a CSV
@@ -81,12 +81,27 @@ peaks the median interval is `null`. The CLI refuses to overwrite files.
 
 ```python
 import numpy as np
-from ecgbeats import beat_times, interval_stats
+from ecgbeats import beat_times, interval_stats, unreliable_sections
 
 signal = np.genfromtxt("recording.csv", delimiter=",", names=True)["lead_II"]
 seconds = beat_times(signal, fs=360, method="spline")
 print(interval_stats(seconds))
+print(unreliable_sections(signal, 360, seconds))  # [(start_s, end_s), ...]
 ```
+
+### Check the signal quality
+
+Noise alone can look like beats to the detector. The quality check scores each
+section of about ten seconds by how alike its beats are and how far they stand
+out from the signal between them. The CLI prints a warning and reports the
+flagged time as `unreliable_s`. The explorer shows a message and shades those
+parts. All detected beats are kept, so review or discard them yourself.
+
+On held-out data it flagged 100% of baseline wander, 99% of muscle noise and
+69% of electrode motion noise recorded without a heartbeat. It wrongly flagged
+about 0.5% of sections where detection was accurate. No warning does not prove
+that the beats are correct. Sections with fewer than three beats are not
+judged. See [how it was tested](docs/benchmark.md#how-well-does-the-quality-check-work).
 
 ### Compare beat intervals
 
@@ -119,8 +134,8 @@ beats elsewhere in the recording. Choose the same timing method with
 | `spline` (default) | A local maximum of a natural cubic spline fitted to 12 samples. |
 
 If refinement fails, the detector keeps the sampled time. Noise can produce
-extra peaks, even in a recording without any heartbeat, and closely spaced beats can be missed. This project is for
-research and education. Do not use it for diagnosis or monitoring.
+extra peaks, even in a recording without any heartbeat, and closely spaced
+beats can be missed. This project is for research and education. Do not use it for diagnosis or monitoring.
 
 ## Reproduce the experiments
 

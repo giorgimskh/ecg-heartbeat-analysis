@@ -34,3 +34,11 @@ def long_pause(signal, fs, start=20, stop=40):
     part = slice(start * fs, stop * fs)
     changed[part] = 0.005 * np.random.default_rng(1).standard_normal(len(changed[part]))
     return changed
+
+
+def noise(fs, color, seconds=60):
+    """Return noise without any heartbeat. Brown noise drifts, white noise hisses."""
+    n = seconds * fs
+    spectrum = np.fft.rfft(np.random.default_rng(0).standard_normal(n))
+    frequency = np.maximum(np.fft.rfftfreq(n, 1 / fs), 0.5)
+    return np.fft.irfft(spectrum / frequency ** {"white": 0, "pink": 0.5, "brown": 1}[color], n)

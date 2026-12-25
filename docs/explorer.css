@@ -39,6 +39,7 @@ dt {font-size:13px; font-weight:500; color:var(--muted)}
 dd {margin:0; font-size:26px; font-weight:630; letter-spacing:-.6px}
 dd span {font-size:15px; margin-left:2px; color:var(--muted); font-weight:500}
 .plot {width:100%; display:block; min-height:190px; margin:10px 0; touch-action:pan-y; cursor:crosshair}
+#quality {margin-top:10px; padding:9px 12px; border-radius:9px; background:#fbe6dc; color:#8a2d1c; font-weight:600}
 .slider {display:flex; align-items:center; gap:15px; color:var(--muted); font-size:13px}
 .slider input {flex:1; min-width:0}
 .lower {display:grid; grid-template-columns:1.08fr 1fr; gap:16px; margin-top:16px}

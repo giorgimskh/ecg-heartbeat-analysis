@@ -28,12 +28,16 @@ def local_scale(g, fs, ratio=1.5):
     # A pause must not turn its background noise into beats.
     return np.repeat(np.maximum(scale, .2*np.median(scale)), np.diff(cuts))
 
-def detect(x, fs, width=8, low=.25, high=.5, gap=200, ratio=1.5):
+def slope(x, fs, width):
+    """Signed edge strength after Gaussian smoothing. The width is in ms."""
     sigma = width * fs / 1000
     radius = int(np.ceil(3*sigma))
     kernel = np.exp(-.5*(np.arange(-radius, radius + 1)/sigma)**2)
     smooth = np.convolve(np.pad(x, radius, mode="edge"), kernel/kernel.sum(), "valid")
-    g = np.r_[0, abs(smooth[2:] - smooth[:-2]), 0]
+    return np.r_[0, smooth[2:] - smooth[:-2], 0]
+
+def detect(x, fs, width=8, low=.25, high=.5, gap=200, ratio=1.5):
+    g = abs(slope(x, fs, width))
     # Find edges first. A step in the scale could create or hide a local maximum.
     peaks = np.flatnonzero((g[1:-1] > g[:-2]) & (g[1:-1] >= g[2:])) + 1
     g /= local_scale(g, fs, ratio)

@@ -88,8 +88,46 @@ Limits of this comparison
   noise levels.
 - SVDB, INCART and NSTDB scores count every beat label. MIT-BIH scores use
   the symbols listed above.
-- The detector still reports beats in pure noise. Check signal quality first.
+- The detector still reports beats in pure noise. The [quality check](#how-well-does-the-quality-check-work) flags most of it.
 - The repository script reproduces the MIT-BIH results only.
+
+## How well does the quality check work?
+
+`unreliable_sections` multiplies two numbers for each section of about ten
+seconds. Similarity is the typical correlation between a beat's edges and the
+closest half of the other beats. Contrast is the typical steepest edge of a
+beat divided by the RMS edge strength between beats. Sections scoring below
+4.5 are flagged.
+
+The limit was chosen on the tuning data above and then scored once on the test
+data. A false warning is a flagged section where the detector reached at least
+90% F1.
+
+| Test data | False warnings |
+| --- | ---: |
+| MIT-BIH, 360 Hz | 6 of 3,830 (0.16%) |
+| MIT-BIH, 60 Hz | 11 of 3,841 (0.29%) |
+| SVDB | 58 of 6,838 (0.85%) |
+| INCART lead I | 26 of 1,946 (1.34%) |
+| INCART lead II | 6 of 2,424 (0.25%) |
+| NSTDB | 0 of 680 (0.00%) |
+
+The signals without a heartbeat are the NSTDB noise recordings at 360, 120 and
+60 Hz, with first halves for tuning and second halves for testing, plus
+synthetic noise.
+
+| Signal without a heartbeat | Sections flagged |
+| --- | ---: |
+| Baseline wander (`bw`) | 540 of 540 (100%) |
+| Muscle noise (`ma`) | 534 of 540 (98.9%) |
+| Electrode motion (`em`) | 372 of 540 (68.9%) |
+| Synthetic white, pink and brown noise | 810 of 810 (100%) |
+
+Electrode motion is the weak spot because its jumps can resemble beats. The
+check also misses many sections where noise only partly hides the heartbeat.
+Of the NSTDB sections with F1 below 50%, it flagged 26 of 79. Five INCART
+lead I recordings were flagged for more than half their length. Mean section
+F1 in those was 57% to 77%.
 
 ## Why does record 207 stand out?
 

@@ -7,8 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
-from ecgbeats import beat_times
-from tests.signals import burst, level_drop, long_pause, pulses
+from ecgbeats import beat_times, unreliable_sections
+from tests.signals import burst, level_drop, long_pause, noise, pulses
 
 DASHBOARD = Path(__file__).resolve().parents[1] / "dashboard.html"
 
@@ -63,6 +63,25 @@ class DashboardTests(unittest.TestCase):
         for (fs, x), timings in zip(cases, output, strict=True):
             self.assertGreater(len(timings), 0)
             self.check_times(fs, x, timings)
+
+    def test_unreliable_sections_match_python(self):
+        cases = []
+        for fs in (60, 250, 360):
+            clean = pulses(fs)[0]
+            mixed = clean.copy()
+            mixed[20 * fs:40 * fs] = 0.3 * noise(fs, "pink", 20)
+            for x in (clean, mixed, noise(fs, "white"), noise(fs, "brown", 7), burst(clean, fs), np.zeros(fs)):
+                cases.append((fs, x.tolist(), beat_times(x, fs).tolist()))
+        output = self.run_js(
+            "console.log(JSON.stringify(input.map(([fs, x, times]) => unreliableSections(x, fs, times))));", cases
+        )
+        self.assertTrue(any(output))
+        for (fs, x, times), sections in zip(cases, output, strict=True):
+            with self.subTest(fs=fs, samples=len(x)):
+                expected = unreliable_sections(x, fs, times)
+                self.assertEqual(len(sections), len(expected))
+                if expected:
+                    np.testing.assert_allclose(sections, expected, rtol=0, atol=1e-8)
 
     def check_times(self, fs, x, timings):
         for method in ("sample", "parabola", "spline"):

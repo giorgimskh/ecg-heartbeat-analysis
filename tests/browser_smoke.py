@@ -2,6 +2,7 @@
 import csv
 import tempfile
 from pathlib import Path
+from random import Random
 from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
@@ -79,6 +80,18 @@ def run():
         page.locator("#submit").click()
         expect(page.locator("#source")).to_have_text("sample.csv")
         expect(page.locator("#count")).to_have_text("24")
+        expect(page.locator("#quality")).to_be_hidden()
+        expect(page.locator("#trace .unreliable")).to_have_count(0)
+        random = Random(0)
+        page.locator("#open").click()
+        page.locator("#file").set_input_files({
+            "name": "noise.csv", "mimeType": "text/csv",
+            "buffer": "\n".join(["ecg", *(f"{random.gauss(0, 1):.6f}" for _ in range(3600))]).encode(),
+        })
+        page.locator("#fs").fill("360")
+        page.locator("#submit").click()
+        expect(page.locator("#quality")).to_contain_text("No reliable heartbeat found")
+        expect(page.locator("#trace .unreliable")).to_have_count(1)
         page.locator("#open").click()
         page.locator("#file").set_input_files({
             "name": "flat.csv", "mimeType": "text/csv",
@@ -87,6 +100,7 @@ def run():
         page.locator("#fs").fill("360")
         page.locator("#submit").click()
         expect(page.locator("#count")).to_have_text("0")
+        expect(page.locator("#quality")).to_be_hidden()
         expect(page.locator("#closeup")).to_be_hidden()
         expect(page.locator("#export")).to_be_disabled()
         page.locator("#reset").click()
