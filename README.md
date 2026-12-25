@@ -12,7 +12,7 @@ to save data.
 
 **[Launch live demo](https://giorgimskh.github.io/ecg-heartbeat-analysis/)** · [Offline version](#offline-explorer) · [Python](#python)
 
-[![Open the live ECGbeats explorer showing a waveform and beat intervals](docs/explorer.svg)](https://giorgimskh.github.io/ecg-heartbeat-analysis/)
+[![Open the live ECGbeats explorer showing a waveform and heart rate](docs/explorer.svg)](https://giorgimskh.github.io/ecg-heartbeat-analysis/)
 
 ## Features
 
