@@ -110,10 +110,11 @@
 <dialog id="importer" aria-labelledby="importTitle">
   <form id="upload">
     <h2 id="importTitle">Open a recording</h2>
-    <p>Choose a CSV with a header and equally spaced samples. Timestamps are ignored. Up to 250,000 rows and 10 MB.</p>
+    <p>Choose a CSV with a header and equally spaced samples, or an ECG export with recording details at the top. Timestamps are ignored. Up to 250,000 rows and 10 MB.</p>
     <input id="file" type="file" accept=".csv,text/csv" aria-label="CSV file" required>
     <label>Signal column<select id="column" required></select></label>
     <label>Sampling rate (Hz)<input id="fs" type="number" step="any" min="60" max="2000" placeholder="e.g. 360" required></label>
+    <p id="rateNote" hidden>Sampling rate read from the file.</p>
     <label class="inline"><input type="checkbox" id="invert">Invert downward peaks</label>
     <p role="alert" id="error"></p>
     <div class="row"><button type="button" id="cancel">Cancel</button><button class="primary" id="submit" disabled>Analyze</button></div>

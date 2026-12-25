@@ -331,6 +331,7 @@ $("importer").onclose = () => {
   $("upload").reset();
   $("column").replaceChildren();
   $("submit").disabled = true;
+  $("rateNote").hidden = true;
   $("error").textContent = csvText = "";
 };
 $("file").onchange = async () => {
@@ -338,18 +339,23 @@ $("file").onchange = async () => {
   $("column").replaceChildren();
   $("submit").disabled = true;
   $("error").textContent = "";
+  // Do not carry a rate read from one file over to the next.
+  if (!$("rateNote").hidden) $("fs").value = "";
+  $("rateNote").hidden = true;
   if (!file) return;
   try {
     if (file.size > 10000000) throw Error("Use the Python CLI for files larger than 10 MB.");
     const text = await file.text();
     if (file !== $("file").files[0]) return;
-    const names = fields(text.split(/\r\n?|\n/, 1)[0]);
+    const {names, rate} = csvLayout(text);
     if (names.length > 256) throw Error("Choose a CSV with at most 256 columns.");
     for (const name of names) {
       if (name) $("column").add(new Option(name, name, false, name.toLowerCase() === "ecg"));
     }
     if (!$("column").length) throw Error("The CSV needs a header.");
     csvText = text;
+    if (rate) $("fs").value = rate;
+    $("rateNote").hidden = !rate;
     $("submit").disabled = false;
   } catch (error) { $("error").textContent = error.message; }
 };

@@ -15,6 +15,27 @@ The default column is `ecg`. Other columns, including timestamps, are ignored.
 Choose the actual sample rate (60–2000 Hz) and check for missing rows first.
 Use `--invert` for downward peaks. The research experiments cover 60–360 Hz.
 
+### Supported layouts
+
+| Layout | Example |
+| --- | --- |
+| Commas with decimal points | `0,0.12` |
+| Semicolons with decimal commas or points | `0;0,12` |
+| Recording details above the signal | `Sample Rate,512 hertz`, then the values |
+
+Recording details are skipped if they state a sample rate, or if a blank line
+and a header row follow them. The stated rate is used unless you pass `--fs`.
+The label can be in any language if the value ends in `Hz` or `hertz`. Values
+without a header row become a column named `ecg`.
+
+This follows the layout of Apple Watch ECG exports as other open-source readers
+describe it. It was tested with made-up files, not with a real export.
+
+Ambiguous files are refused. Examples are mixed decimal signs, or values such
+as `0,12` without quotes or a header row in a comma-separated file.
+
+### Output
+
 The CLI prints a JSON summary. The optional CSV contains `beat` (starting
 at 1), `time_s` (seconds from the first sample) and `rr_ms` (milliseconds
 since the previous peak). The first interval is blank. With fewer than two

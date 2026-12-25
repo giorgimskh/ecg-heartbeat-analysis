@@ -193,32 +193,74 @@ function toCSV(beats, method) {
   return ["beat,time_s,rr_ms", ...rows, ""].join("\r\n");
 }
 
-function fields(line) {
+function fields(line, delimiter = ",") {
   const cells = [];
   let value = "", quoted = false;
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
     if (c === '"' && quoted && line[i + 1] === '"') { value += c; i++; }
     else if (c === '"') quoted = !quoted;
-    else if (c === "," && !quoted) { cells.push(value.trim()); value = ""; }
+    else if (c === delimiter && !quoted) { cells.push(value.trim()); value = ""; }
     else value += c;
   }
   if (quoted) throw Error("Use one row per sample and check the CSV quotes.");
   return [...cells, value.trim()];
 }
 
+// Exports translate the label, so a value such as 512 hertz is enough.
+function statedRate(row) {
+  if (row.length < 2) return null;
+  const label = /^(?:sampl(?:e|ing)[ _-]?(?:rate|frequency)|fs)(?: ?\(hz\))?$/i;
+  const match = /^(\d+(?:[.,]\d+)?)\s*(?:hz|hert\S*)$/i.exec(row[1])
+    || (label.test(row[0]) && /^(\d+(?:[.,]\d+)?)$/.exec(row[1]));
+  return match ? +match[1].replace(",", ".") : null;
+}
+
+// Mirror ecgbeats.recording. Skip recording details above the table only if they
+// state a sample rate, or if a blank line and a header row follow.
+function csvLayout(text) {
+  const lines = text.trim().split(/\r\n?|\n/, 100), plain = lines[0].replace(/"[^"]*"/g, "");
+  const delimiter = plain.includes(";") && !plain.includes(",") ? ";" : ",";
+  const rows = lines.map((line, i) => {
+    try { return line.trim() ? fields(line, delimiter) : []; }
+    catch (error) { if (!i) throw error; return [""]; }
+  });
+  const number = value => /^[+-]?(?:\d+[.,]?\d*|[.,]\d+)(?:e[+-]?\d+)?$/i.test(value);
+  const table = {delimiter, start: 0, header: true, names: rows[0], rate: null};
+  const data = rows.findIndex(row => row.length && row.every(number));
+  if (data < 1) return table;
+  const above = rows[data - 1], header = above.length === rows[data].length;
+  if (header && above.some(number)) return table;
+  const details = rows.slice(0, header ? data - 1 : data);
+  const rate = details.map(statedRate).find(Boolean) || null;
+  const described = header && details.some(row => !row.length) && details.filter(row => row.length > 1).length >= 2;
+  if (!rate && !described) return table;
+  return {delimiter, start: header ? data - 1 : data, header, names: header ? above : ["ecg"], rate};
+}
+
 function readCSV(text, column) {
-  const lines = text.trim().split(/\r\n?|\n/), headers = fields(lines[0]);
-  const index = headers.indexOf(column);
-  if (index < 0 || index !== headers.lastIndexOf(column)) throw Error("Choose a unique column from the CSV header.");
-  if (lines.length > 250001) throw Error("Use the Python CLI for files over 250,000 samples.");
-  const x = new Float64Array(lines.length - 1);
-  for (let i = 1; i < lines.length; i++) {
-    const value = fields(lines[i])[index];
-    if (!value || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(+value)) {
+  const {delimiter, start, header, names} = csvLayout(text);
+  const index = names.indexOf(column), first = start + (header ? 1 : 0);
+  if (index < 0 || index !== names.lastIndexOf(column)) throw Error("Choose a unique column from the CSV header.");
+  const lines = text.trim().split(/\r\n?|\n/);
+  if (lines.length - first > 250000) throw Error("Use the Python CLI for files over 250,000 samples.");
+  // A comma can only be a decimal sign if it does not separate the columns.
+  const decimalComma = delimiter === ";" || !header;
+  const x = new Float64Array(lines.length - first);
+  let dots = false, commas = false;
+  for (let i = first; i < lines.length; i++) {
+    const row = fields(lines[i], delimiter);
+    if (!header && row.length > 1) throw Error("Line " + (i + 1) + " has several values. Add a header row with column names.");
+    let value = row[index] || "";
+    if (decimalComma) {
+      dots ||= value.includes(".");
+      commas ||= value.includes(",");
+      value = value.replaceAll(",", ".");
+    }
+    if ((dots && commas) || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(+value)) {
       throw Error("Check the signal value on line " + (i + 1) + ".");
     }
-    x[i - 1] = +value;
+    x[i - first] = +value;
   }
   return x;
 }

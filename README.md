@@ -37,13 +37,15 @@ python -m pip install .
 ecgbeats --demo
 ```
 
-Analyze your own CSV, with a header and one evenly spaced sample per row:
+Analyze your own CSV, with a header and one evenly spaced sample per row.
+Files with semicolons and decimal commas work too:
 
 ```sh
 ecgbeats --input recording.csv --column lead_II --fs 360 --heart-rate 10 --output beats.csv
 ```
 
-`--fs` is the number of samples per second. `--heart-rate 10` gives the average
+`--fs` is the number of samples per second. Leave it out if the file states it,
+as ECG exports from a watch often do. `--heart-rate 10` gives the average
 for every 10 seconds. Run `ecgbeats --help` for all options.
 
 Or use it in your code:

@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from ecgbeats import beat_times, heart_rate, unreliable_sections
+from tests.recordings import READABLE, UNREADABLE
 from tests.signals import burst, level_drop, long_pause, noise, pulses
 
 DASHBOARD = Path(__file__).resolve().parents[1] / "dashboard.html"
@@ -108,6 +109,28 @@ class DashboardTests(unittest.TestCase):
             })));
         """, bad)
         self.assertTrue(all(errors))
+
+    def test_csv_layouts_match_python(self):
+        cases = [case[:2] for case in READABLE.values()]
+        output = self.run_js("""
+            console.log(JSON.stringify(input.map(([text, column]) => {
+                const {names, rate} = csvLayout(text);
+                return [Array.from(readCSV(text, column)), rate, names.includes(column)];
+            })));
+        """, cases)
+        for (name, (_, _, values, rate)), result in zip(READABLE.items(), output, strict=True):
+            with self.subTest(name):
+                np.testing.assert_allclose(result[0], values)
+                self.assertEqual(result[1:], [rate, True])
+        errors = self.run_js("""
+            console.log(JSON.stringify(input.map(([text, column]) => {
+                try { return readCSV(text, column).length; }
+                catch (error) { return error.message; }
+            })));
+        """, list(UNREADABLE.values()))
+        for name, error in zip(UNREADABLE, errors, strict=True):
+            with self.subTest(name):
+                self.assertIsInstance(error, str)
 
     def test_interval_summary_matches_python(self):
         from ecgbeats import interval_stats

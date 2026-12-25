@@ -200,10 +200,11 @@ details p {margin-top:8px; max-width:80ch}
 <dialog id="importer" aria-labelledby="importTitle">
   <form id="upload">
     <h2 id="importTitle">Open a recording</h2>
-    <p>Choose a CSV with a header and equally spaced samples. Timestamps are ignored. Up to 250,000 rows and 10 MB.</p>
+    <p>Choose a CSV with a header and equally spaced samples, or an ECG export with recording details at the top. Timestamps are ignored. Up to 250,000 rows and 10 MB.</p>
     <input id="file" type="file" accept=".csv,text/csv" aria-label="CSV file" required>
     <label>Signal column<select id="column" required></select></label>
     <label>Sampling rate (Hz)<input id="fs" type="number" step="any" min="60" max="2000" placeholder="e.g. 360" required></label>
+    <p id="rateNote" hidden>Sampling rate read from the file.</p>
     <label class="inline"><input type="checkbox" id="invert">Invert downward peaks</label>
     <p role="alert" id="error"></p>
     <div class="row"><button type="button" id="cancel">Cancel</button><button class="primary" id="submit" disabled>Analyze</button></div>
@@ -406,32 +407,74 @@ function toCSV(beats, method) {
   return ["beat,time_s,rr_ms", ...rows, ""].join("\r\n");
 }
 
-function fields(line) {
+function fields(line, delimiter = ",") {
   const cells = [];
   let value = "", quoted = false;
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
     if (c === '"' && quoted && line[i + 1] === '"') { value += c; i++; }
     else if (c === '"') quoted = !quoted;
-    else if (c === "," && !quoted) { cells.push(value.trim()); value = ""; }
+    else if (c === delimiter && !quoted) { cells.push(value.trim()); value = ""; }
     else value += c;
   }
   if (quoted) throw Error("Use one row per sample and check the CSV quotes.");
   return [...cells, value.trim()];
 }
 
+// Exports translate the label, so a value such as 512 hertz is enough.
+function statedRate(row) {
+  if (row.length < 2) return null;
+  const label = /^(?:sampl(?:e|ing)[ _-]?(?:rate|frequency)|fs)(?: ?\(hz\))?$/i;
+  const match = /^(\d+(?:[.,]\d+)?)\s*(?:hz|hert\S*)$/i.exec(row[1])
+    || (label.test(row[0]) && /^(\d+(?:[.,]\d+)?)$/.exec(row[1]));
+  return match ? +match[1].replace(",", ".") : null;
+}
+
+// Mirror ecgbeats.recording. Skip recording details above the table only if they
+// state a sample rate, or if a blank line and a header row follow.
+function csvLayout(text) {
+  const lines = text.trim().split(/\r\n?|\n/, 100), plain = lines[0].replace(/"[^"]*"/g, "");
+  const delimiter = plain.includes(";") && !plain.includes(",") ? ";" : ",";
+  const rows = lines.map((line, i) => {
+    try { return line.trim() ? fields(line, delimiter) : []; }
+    catch (error) { if (!i) throw error; return [""]; }
+  });
+  const number = value => /^[+-]?(?:\d+[.,]?\d*|[.,]\d+)(?:e[+-]?\d+)?$/i.test(value);
+  const table = {delimiter, start: 0, header: true, names: rows[0], rate: null};
+  const data = rows.findIndex(row => row.length && row.every(number));
+  if (data < 1) return table;
+  const above = rows[data - 1], header = above.length === rows[data].length;
+  if (header && above.some(number)) return table;
+  const details = rows.slice(0, header ? data - 1 : data);
+  const rate = details.map(statedRate).find(Boolean) || null;
+  const described = header && details.some(row => !row.length) && details.filter(row => row.length > 1).length >= 2;
+  if (!rate && !described) return table;
+  return {delimiter, start: header ? data - 1 : data, header, names: header ? above : ["ecg"], rate};
+}
+
 function readCSV(text, column) {
-  const lines = text.trim().split(/\r\n?|\n/), headers = fields(lines[0]);
-  const index = headers.indexOf(column);
-  if (index < 0 || index !== headers.lastIndexOf(column)) throw Error("Choose a unique column from the CSV header.");
-  if (lines.length > 250001) throw Error("Use the Python CLI for files over 250,000 samples.");
-  const x = new Float64Array(lines.length - 1);
-  for (let i = 1; i < lines.length; i++) {
-    const value = fields(lines[i])[index];
-    if (!value || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(+value)) {
+  const {delimiter, start, header, names} = csvLayout(text);
+  const index = names.indexOf(column), first = start + (header ? 1 : 0);
+  if (index < 0 || index !== names.lastIndexOf(column)) throw Error("Choose a unique column from the CSV header.");
+  const lines = text.trim().split(/\r\n?|\n/);
+  if (lines.length - first > 250000) throw Error("Use the Python CLI for files over 250,000 samples.");
+  // A comma can only be a decimal sign if it does not separate the columns.
+  const decimalComma = delimiter === ";" || !header;
+  const x = new Float64Array(lines.length - first);
+  let dots = false, commas = false;
+  for (let i = first; i < lines.length; i++) {
+    const row = fields(lines[i], delimiter);
+    if (!header && row.length > 1) throw Error("Line " + (i + 1) + " has several values. Add a header row with column names.");
+    let value = row[index] || "";
+    if (decimalComma) {
+      dots ||= value.includes(".");
+      commas ||= value.includes(",");
+      value = value.replaceAll(",", ".");
+    }
+    if ((dots && commas) || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(+value)) {
       throw Error("Check the signal value on line " + (i + 1) + ".");
     }
-    x[i - 1] = +value;
+    x[i - first] = +value;
   }
   return x;
 }
@@ -808,6 +851,7 @@ $("importer").onclose = () => {
   $("upload").reset();
   $("column").replaceChildren();
   $("submit").disabled = true;
+  $("rateNote").hidden = true;
   $("error").textContent = csvText = "";
 };
 $("file").onchange = async () => {
@@ -815,18 +859,23 @@ $("file").onchange = async () => {
   $("column").replaceChildren();
   $("submit").disabled = true;
   $("error").textContent = "";
+  // Do not carry a rate read from one file over to the next.
+  if (!$("rateNote").hidden) $("fs").value = "";
+  $("rateNote").hidden = true;
   if (!file) return;
   try {
     if (file.size > 10000000) throw Error("Use the Python CLI for files larger than 10 MB.");
     const text = await file.text();
     if (file !== $("file").files[0]) return;
-    const names = fields(text.split(/\r\n?|\n/, 1)[0]);
+    const {names, rate} = csvLayout(text);
     if (names.length > 256) throw Error("Choose a CSV with at most 256 columns.");
     for (const name of names) {
       if (name) $("column").add(new Option(name, name, false, name.toLowerCase() === "ecg"));
     }
     if (!$("column").length) throw Error("The CSV needs a header.");
     csvText = text;
+    if (rate) $("fs").value = rate;
+    $("rateNote").hidden = !rate;
     $("submit").disabled = false;
   } catch (error) { $("error").textContent = error.message; }
 };

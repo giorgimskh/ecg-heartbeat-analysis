@@ -109,6 +109,29 @@ def run():
         expect(page.locator("#quality")).to_be_hidden()
         expect(page.locator("#closeup")).to_be_hidden()
         expect(page.locator("#export")).to_be_disabled()
+        # A watch-style export states its rate and has no column names.
+        signal = [max(0, 1 - abs(i % 400 - 200) / 12) for i in range(512 * 10)]
+        details = "Name,Example\nDevice,\"Watch0,1\"\nSample Rate,512 hertz\n\nLead,Lead I\nUnit,µV\n\n"
+        page.locator("#open").click()
+        page.locator("#file").set_input_files({
+            "name": "watch.csv", "mimeType": "text/csv",
+            "buffer": (details + "\n".join(map(str, signal))).encode(),
+        })
+        expect(page.locator("#fs")).to_have_value("512")
+        expect(page.locator("#rateNote")).to_be_visible()
+        # The rate must not carry over to a file that does not state one.
+        page.locator("#file").set_input_files({
+            "name": "comma.csv", "mimeType": "text/csv",
+            "buffer": ("zeit;ekg\n" + "\n".join(f"{i};{v:.4f}".replace(".", ",") for i, v in enumerate(signal))).encode(),
+        })
+        expect(page.locator("#column option")).to_have_text(["zeit", "ekg"])
+        expect(page.locator("#fs")).to_have_value("")
+        expect(page.locator("#rateNote")).to_be_hidden()
+        page.locator("#column").select_option("ekg")
+        page.locator("#fs").fill("512")
+        page.locator("#submit").click()
+        expect(page.locator("#source")).to_have_text("comma.csv")
+        expect(page.locator("#count")).to_have_text("13")
         page.locator("#reset").click()
         expect(page.locator("#count")).to_have_text("24")
         page.set_viewport_size({"width": 375, "height": 812})
